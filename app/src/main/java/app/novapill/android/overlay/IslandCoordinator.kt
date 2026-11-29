@@ -98,6 +98,32 @@ class IslandCoordinator(
     private var repositionJob: Job? = null
     private var started = false
 
+    /** Touches on the collapsed pill arrive here, from the invisible catcher window that sits over it. */
+    private val catcherCallbacks = object : PillTouchView.Callbacks {
+        override fun onTap() {
+            haptic()
+            tap()
+        }
+
+        override fun onLongPress() {
+            longPress()
+        }
+
+        override fun onSwipe(dxDp: Float, dyDp: Float) {
+            if (!settings().swipeGestures) return
+            val ui = _ui.value
+            when {
+                abs(dxDp) > abs(dyDp) && abs(dxDp) > SWIPE_H_DP -> {
+                    if (ui.cards.size > 1 && ui.kind == PillKind.COMPACT) {
+                        haptic()
+                        swipeCard(if (dxDp < 0f) 1 else -1)
+                    }
+                }
+                dyDp > SWIPE_V_DP -> expand()
+            }
+        }
+    }
+
     fun start(): Boolean {
         if (started) return true
         started = true
@@ -112,6 +138,7 @@ class IslandCoordinator(
             stop()
             return false
         }
+        window.attachCatcher(catcherCallbacks)
         scope.launch { for (ignored in trigger) recompute() }
         observe(g.settings.settings)
         observe(g.media.current)
@@ -344,6 +371,7 @@ class IslandCoordinator(
         val cutoutWidthDp = screen.topCutout?.takeIf { abs(it.centerX - screen.widthDp / 2f) < CENTRED_CUTOUT_DP }?.width ?: 0f
         val showVolume = card == CardKind.MEDIA && s.volumeInMusicCard
         val showProgress = s.showProgress && (media?.durationMs ?: 0L) > 0L
+        val notch = s.notchActive(screen.landscape)
         val request = LayoutRequest(
             kind = kind,
             card = card,
@@ -354,18 +382,20 @@ class IslandCoordinator(
             idleInfo = s.idleInfo,
             peekTall = peek?.body != null,
             cutoutWidthDp = cutoutWidthDp,
+            notch = notch,
         )
         var size = IslandLayout.size(request, s, screen)
-        var placement = IslandLayout.placement(size, s, screen)
+        var placement = IslandLayout.placement(size, s, screen, notch)
         var topInset = 0f
         if (kind == PillKind.EXPANDED) {
             topInset = IslandLayout.contentTopInset(placement)
             val extra = max(0f, topInset - EXPANDED_TOP_PADDING_DP)
             if (extra > 0f) {
                 size = size.copy(heightDp = min(size.heightDp + extra, screen.heightDp - 24f))
-                placement = IslandLayout.placement(size, s, screen)
+                placement = IslandLayout.placement(size, s, screen, notch)
             }
         }
+        val frame = IslandLayout.windowFrame(s, screen, cutoutWidthDp, notch)
         val geometry = PillGeometry(
             size = size,
             placement = placement,
@@ -376,6 +406,8 @@ class IslandCoordinator(
             dragDxDp = dragDx,
             dragDyDp = dragDy,
             cutoutWidthDp = cutoutWidthDp,
+            window = frame,
+            notch = notch,
         )
 
         val trackKey = media?.lyricsKey
@@ -402,16 +434,24 @@ class IslandCoordinator(
         )
         prevVisible = visible
 
+        val collapsedKind = kind == PillKind.IDLE || kind == PillKind.COMPACT
+        val reposition = repositioning && visible
         window.apply(
             WindowSpec(
                 visible = visible,
-                fullscreen = repositioning && visible,
-                widthDp = size.widthDp,
-                heightDp = size.heightDp,
-                leftDp = placement.leftDp,
-                topDp = placement.topDp,
+                fullscreen = reposition,
+                leftDp = frame.leftDp,
+                widthDp = frame.widthDp,
+                topDp = frame.topDp,
+                heightDp = size.heightDp + IslandLayout.WINDOW_PAD_BOTTOM_DP,
+                touchable = !collapsedKind || reposition,
                 watchOutside = kind == PillKind.EXPANDED,
-                shrinkDelayMs = if (reduced) 240L else 560L,
+                shrinkDelayMs = if (reduced) 240L else 620L,
+                catcher = if (visible && collapsedKind && !reposition) {
+                    RectDp(placement.leftDp, placement.topDp, placement.leftDp + size.widthDp, placement.topDp + size.heightDp)
+                } else {
+                    null
+                },
             ),
         )
 
@@ -873,6 +913,8 @@ class IslandCoordinator(
     }
 
     private companion object {
+        const val SWIPE_H_DP = 36f
+        const val SWIPE_V_DP = 24f
         const val EXPANDED_TOP_PADDING_DP = 16f
         const val REPOSITION_TIMEOUT_MS = 20_000L
 

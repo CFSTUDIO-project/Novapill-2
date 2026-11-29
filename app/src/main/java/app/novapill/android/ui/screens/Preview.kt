@@ -45,6 +45,8 @@ import app.novapill.android.overlay.LayoutRequest
 import app.novapill.android.overlay.NoopIslandActions
 import app.novapill.android.overlay.Placement
 import app.novapill.android.overlay.PillGeometry
+import app.novapill.android.overlay.WindowFrame
+import app.novapill.android.settings.IslandStyle
 import app.novapill.android.overlay.PillKind
 import app.novapill.android.overlay.ScreenInfo
 import app.novapill.android.overlay.ToolsUi
@@ -235,6 +237,7 @@ class PreviewModel(private val appContext: Context) : NoopIslandActions() {
 
     fun build(settings: NovaSettings, widthDp: Float, use24h: Boolean): IslandUi {
         val screen = ScreenInfo(widthDp, SCREEN_HEIGHT_DP, 1f, false, 0f, null)
+        val notch = settings.islandStyle == IslandStyle.NOTCH
         val all = cards
         val effectiveCard: CardKind? = if (kind == PillKind.IDLE) null else if (card in all) card else CardKind.MEDIA
         val lyricsOn = lyricsOpen && kind == PillKind.EXPANDED && effectiveCard == CardKind.MEDIA
@@ -247,6 +250,7 @@ class PreviewModel(private val appContext: Context) : NoopIslandActions() {
             cardCount = all.size,
             idleInfo = settings.idleInfo,
             peekTall = peek?.body != null,
+            notch = notch,
         )
         val size = IslandLayout.size(request, settings, screen)
         val placement = Placement(
@@ -311,6 +315,8 @@ class PreviewModel(private val appContext: Context) : NoopIslandActions() {
                 landscape = false,
                 screenWidthDp = widthDp,
                 screenHeightDp = SCREEN_HEIGHT_DP,
+                window = WindowFrame(0f, widthDp, 0f),
+                notch = notch,
             ),
             repositioning = false,
             notice = null,

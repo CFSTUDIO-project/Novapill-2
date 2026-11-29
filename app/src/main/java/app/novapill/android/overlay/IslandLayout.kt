@@ -59,7 +59,15 @@ data class LayoutRequest(
     val peekTall: Boolean = false,
     /** Width of a camera hole that sits under the idle pill; the pill widens so its content stays beside the hole. */
     val cutoutWidthDp: Float = 0f,
+    /** Notch look: the pill hangs from the top edge and gets concave ears, which widen it by [IslandLayout.NOTCH_EAR_DP] per side. */
+    val notch: Boolean = false,
 )
+
+/**
+ * The window's fixed horizontal frame (pads included) and its top. It covers the widest pill of every kind, so the
+ * window never moves or resizes sideways while the pill grows and shrinks inside it.
+ */
+data class WindowFrame(val leftDp: Float, val widthDp: Float, val topDp: Float)
 
 object IslandLayout {
     /** Transparent window margin that keeps the soft shadow from being clipped. */
@@ -74,6 +82,10 @@ object IslandLayout {
     private const val IDLE_SIDE_PAD_DP = 10f
     /** Extra clearance between the camera hole and the idle pill's content. */
     const val CUTOUT_GAP_DP = 14f
+    /** Radius of the concave ears of the notch look. */
+    const val NOTCH_EAR_DP = 12f
+    /** Height of the lyrics card: artwork + transport on the left, the lyric lines on the right. */
+    const val LYRICS_CARD_DP = 236f
     /** Fixed height of the quick panel so switching pages never resizes the window. */
     const val QUICK_PANEL_BODY_DP = 300f
 
@@ -92,6 +104,13 @@ object IslandLayout {
     }
 
     fun size(req: LayoutRequest, s: NovaSettings, screen: ScreenInfo): PillSize {
+        val base = baseSize(req, s, screen)
+        if (!req.notch) return base
+        val w = min(base.widthDp + 2f * NOTCH_EAR_DP, screen.widthDp - 2f * EDGE_MARGIN_DP)
+        return base.copy(widthDp = w)
+    }
+
+    private fun baseSize(req: LayoutRequest, s: NovaSettings, screen: ScreenInfo): PillSize {
         val cw = collapsedWidth(s, screen)
         val ch = collapsedHeight(s)
         val pct = s.cornerPercent / 100f
@@ -136,11 +155,14 @@ object IslandLayout {
         val dots = if (req.cardCount > 1) 14f else 0f
         val compactLs = screen.landscape && s.lsAutoAdapt && s.lsCompact
         val body = when (req.card) {
-            CardKind.MEDIA -> {
+            CardKind.MEDIA -> if (req.lyricsOpen) {
+                LYRICS_CARD_DP
+            } else {
+                // top 16, header (artwork), 8, progress 30, controls 56, bottom 14
                 val art = if (compactLs) min(s.artworkSizeDp.toFloat(), 44f) else s.artworkSizeDp.toFloat()
-                var h = 16f + art + 10f + 56f + 16f
-                if (req.showProgress) h += 40f
-                if (req.lyricsOpen) h += 96f else if (req.showVolume) h += 44f
+                var h = 16f + art + 8f + 56f + 14f
+                if (req.showProgress) h += 30f
+                if (req.showVolume) h += 44f
                 h
             }
             CardKind.TIMER, CardKind.STOPWATCH -> 148f
@@ -155,7 +177,7 @@ object IslandLayout {
      * Anchor of the pill. With a top camera cutout the collapsed pill is vertically centred on it, so the
      * black capsule blends into the hole; without one it sits just below the status-bar edge.
      */
-    fun placement(size: PillSize, s: NovaSettings, screen: ScreenInfo): Placement {
+    fun placement(size: PillSize, s: NovaSettings, screen: ScreenInfo, notch: Boolean = false): Placement {
         val ch = collapsedHeight(s)
         val offsetX = s.effectiveXOffsetDp(screen.landscape).toFloat()
         val cutout = screen.topCutout
@@ -164,7 +186,8 @@ object IslandLayout {
         } else {
             max(4f, (screen.statusBarDp - ch) / 2f + 4f)
         }
-        val top = (baseTop + s.effectiveTopOffsetDp(screen.landscape)).coerceAtLeast(0f)
+        // The notch look is attached to the top edge, so it ignores the vertical offset.
+        val top = if (notch) 0f else (baseTop + s.effectiveTopOffsetDp(screen.landscape)).coerceAtLeast(0f)
 
         val wanted = screen.widthDp / 2f + offsetX
         val half = size.widthDp / 2f
@@ -190,4 +213,32 @@ object IslandLayout {
     fun windowWidthDp(size: PillSize): Float = size.widthDp + 2f * WINDOW_PAD_H_DP
 
     fun windowHeightDp(size: PillSize): Float = size.heightDp + WINDOW_PAD_BOTTOM_DP
+
+    /**
+     * The one horizontal frame the overlay window keeps for as long as settings and rotation stay the same.
+     * Growing or shrinking the pill then only changes the window's bottom edge, never its left edge or width,
+     * so a frame that arrives a little before or after the content can never show the pill in the wrong place.
+     */
+    fun windowFrame(s: NovaSettings, screen: ScreenInfo, cutoutWidthDp: Float, notch: Boolean): WindowFrame {
+        var minLeft = Float.MAX_VALUE
+        var maxRight = -Float.MAX_VALUE
+        var top = 0f
+        for (kind in PillKind.entries) {
+            val req = LayoutRequest(
+                kind = kind,
+                card = if (kind == PillKind.EXPANDED) CardKind.TOOLS else null,
+                idleInfo = s.idleInfo,
+                cutoutWidthDp = cutoutWidthDp,
+                notch = notch,
+            )
+            val size = size(req, s, screen)
+            val p = placement(size, s, screen, notch)
+            minLeft = min(minLeft, p.leftDp)
+            maxRight = max(maxRight, p.leftDp + size.widthDp)
+            top = p.topDp
+        }
+        val left = (minLeft - WINDOW_PAD_H_DP).coerceAtLeast(0f)
+        val right = (maxRight + WINDOW_PAD_H_DP).coerceAtMost(screen.widthDp)
+        return WindowFrame(left, (right - left).coerceAtLeast(1f), top)
+    }
 }

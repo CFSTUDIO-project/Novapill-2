@@ -146,7 +146,7 @@ class NovaSettingsCodecTest {
 
     @Test
     fun encodedFileCarriesTheCurrentSchema() {
-        assertTrue(NovaSettingsCodec.encode(NovaSettings()).contains("\"schema\":2"))
+        assertTrue(NovaSettingsCodec.encode(NovaSettings()).contains("\"schema\":3"))
     }
 
     @Test
@@ -175,5 +175,32 @@ class NovaSettingsCodecTest {
         assertEquals(false, TempUnits.useFahrenheit(TempUnit.AUTO, ""))
         assertEquals(true, TempUnits.useFahrenheit(TempUnit.FAHRENHEIT, "ID"))
         assertEquals(false, TempUnits.useFahrenheit(TempUnit.CELSIUS, "US"))
+    }
+
+    @Test
+    fun v3StyleBlurAndEdgeSettingsRoundTripAndClamp() {
+        val custom = NovaSettings(
+            islandStyle = IslandStyle.NOTCH,
+            notchInLandscape = false,
+            blurEnabled = false,
+            blurStrength = 25,
+            musicGlow = false,
+            glowIntensity = 80,
+            compactLyrics = false,
+            weatherAnimated = false,
+            edgeHud = false,
+            edgeHudSide = EdgeSide.LEFT,
+            edgeHudVolume = false,
+            edgeHudBrightness = false,
+            edgeHudTimeoutMs = 3000,
+            edgeHudTopDp = 300,
+        )
+        assertEquals(custom, NovaSettingsCodec.decode(NovaSettingsCodec.encode(custom)))
+        val clamped = NovaSettingsCodec.decode("""{"blurStrength":900,"glowIntensity":-4,"edgeHudTimeoutMs":1,"edgeHudTopDp":99999,"islandStyle":"NOPE"}""")
+        assertEquals(100, clamped.blurStrength)
+        assertEquals(10, clamped.glowIntensity)
+        assertEquals(1000, clamped.edgeHudTimeoutMs)
+        assertEquals(600, clamped.edgeHudTopDp)
+        assertEquals(IslandStyle.ISLAND, clamped.islandStyle)
     }
 }

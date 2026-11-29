@@ -28,6 +28,12 @@ enum class ClockFormat { SYSTEM, H12, H24 }
 /** What the idle pill shows next to the clock. */
 enum class IdleInfo { CLOCK, CLOCK_BATTERY, FULL }
 
+/** ISLAND floats below the top edge; NOTCH hangs from it with concave ears, like a camera notch. */
+enum class IslandStyle { ISLAND, NOTCH }
+
+/** Which screen edge the volume / brightness tab sits on. */
+enum class EdgeSide { LEFT, RIGHT }
+
 /** AUTO follows the country of the phone's locale (Fahrenheit only where it is the everyday unit). */
 enum class TempUnit { AUTO, CELSIUS, FAHRENHEIT }
 
@@ -170,8 +176,27 @@ data class NovaSettings(
     val floatingWidthPct: Int = 70,
     val floatingHeightPct: Int = 60,
     val whatsNewSeen: Int = 0,
+
+    // J. V3: style, blur, music, weather, edge tabs
+    val islandStyle: IslandStyle = IslandStyle.ISLAND,
+    val notchInLandscape: Boolean = true,
+    val blurEnabled: Boolean = true,
+    val blurStrength: Int = 60,
+    val musicGlow: Boolean = true,
+    val glowIntensity: Int = 55,
+    val compactLyrics: Boolean = true,
+    val weatherAnimated: Boolean = true,
+    val edgeHud: Boolean = true,
+    val edgeHudSide: EdgeSide = EdgeSide.RIGHT,
+    val edgeHudVolume: Boolean = true,
+    val edgeHudBrightness: Boolean = true,
+    val edgeHudTimeoutMs: Int = 2200,
+    val edgeHudTopDp: Int = 220,
 ) {
     fun tileVisible(key: String): Boolean = key !in hiddenTiles
+
+    /** The notch look is used when chosen, and automatically in landscape unless the user turned that off. */
+    fun notchActive(landscape: Boolean): Boolean = islandStyle == IslandStyle.NOTCH || (landscape && notchInLandscape)
 
     fun effectiveWidthDp(landscape: Boolean): Int = if (landscape && lsIndependent) lsWidthDp else widthDp
     fun effectiveTopOffsetDp(landscape: Boolean): Int = if (landscape && lsIndependent) lsTopOffsetDp else topOffsetDp
@@ -185,7 +210,7 @@ data class NovaSettings(
         val PEEK_DURATIONS_SEC = listOf(2, 3, 4, 6)
         const val MAX_TRACK_OFFSETS = 200
         const val MAX_SHORTCUTS = 4
-        const val CURRENT_WHATS_NEW = 2
+        const val CURRENT_WHATS_NEW = 3
         val REC_FPS_CHOICES = listOf(30, 60)
         val REC_COUNTDOWN_CHOICES = listOf(0, 3, 5)
         const val OFFSET_MIN_MS = -1500
@@ -195,7 +220,7 @@ data class NovaSettings(
 }
 
 object NovaSettingsCodec {
-    private const val SCHEMA = 2
+    private const val SCHEMA = 3
 
     fun encode(s: NovaSettings): String {
         val m = LinkedHashMap<String, Any?>()
@@ -293,6 +318,21 @@ object NovaSettingsCodec {
         m["floatingWidthPct"] = s.floatingWidthPct
         m["floatingHeightPct"] = s.floatingHeightPct
         m["whatsNewSeen"] = s.whatsNewSeen
+
+        m["islandStyle"] = s.islandStyle
+        m["notchInLandscape"] = s.notchInLandscape
+        m["blurEnabled"] = s.blurEnabled
+        m["blurStrength"] = s.blurStrength
+        m["musicGlow"] = s.musicGlow
+        m["glowIntensity"] = s.glowIntensity
+        m["compactLyrics"] = s.compactLyrics
+        m["weatherAnimated"] = s.weatherAnimated
+        m["edgeHud"] = s.edgeHud
+        m["edgeHudSide"] = s.edgeHudSide
+        m["edgeHudVolume"] = s.edgeHudVolume
+        m["edgeHudBrightness"] = s.edgeHudBrightness
+        m["edgeHudTimeoutMs"] = s.edgeHudTimeoutMs
+        m["edgeHudTopDp"] = s.edgeHudTopDp
         return MiniJson.stringify(m)
     }
 
@@ -443,6 +483,21 @@ object NovaSettingsCodec {
             floatingWidthPct = int("floatingWidthPct", d.floatingWidthPct, 40, 95),
             floatingHeightPct = int("floatingHeightPct", d.floatingHeightPct, 30, 90),
             whatsNewSeen = int("whatsNewSeen", d.whatsNewSeen, 0, 1000),
+
+            islandStyle = root.enumOf("islandStyle", d.islandStyle),
+            notchInLandscape = bool("notchInLandscape", d.notchInLandscape),
+            blurEnabled = bool("blurEnabled", d.blurEnabled),
+            blurStrength = int("blurStrength", d.blurStrength, 0, 100),
+            musicGlow = bool("musicGlow", d.musicGlow),
+            glowIntensity = int("glowIntensity", d.glowIntensity, 10, 100),
+            compactLyrics = bool("compactLyrics", d.compactLyrics),
+            weatherAnimated = bool("weatherAnimated", d.weatherAnimated),
+            edgeHud = bool("edgeHud", d.edgeHud),
+            edgeHudSide = root.enumOf("edgeHudSide", d.edgeHudSide),
+            edgeHudVolume = bool("edgeHudVolume", d.edgeHudVolume),
+            edgeHudBrightness = bool("edgeHudBrightness", d.edgeHudBrightness),
+            edgeHudTimeoutMs = int("edgeHudTimeoutMs", d.edgeHudTimeoutMs, 1000, 6000),
+            edgeHudTopDp = int("edgeHudTopDp", d.edgeHudTopDp, 60, 600),
         )
     }
 

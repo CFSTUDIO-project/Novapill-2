@@ -22,23 +22,29 @@ import androidx.savedstate.setViewTreeSavedStateRegistryOwner
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlin.math.max
 import kotlin.math.roundToInt
 
 /** Fullscreen and keyboard state as far as the system reports it to an overlay window (best effort). */
 data class SystemUiState(val fullscreen: Boolean = false, val imeVisible: Boolean = false)
 
-/** What the window must look like. Sizes are the pill's; the window adds its own transparent margins. */
+/**
+ * What the window must look like. The frame (left, width, top) is the one fixed frame from
+ * [IslandLayout.windowFrame]; only [heightDp] follows the pill, and only the bottom edge ever moves.
+ */
 data class WindowSpec(
     val visible: Boolean,
     /** Reposition mode: the window covers the screen so the pill can be dragged without moving the window. */
     val fullscreen: Boolean,
-    val widthDp: Float,
-    val heightDp: Float,
     val leftDp: Float,
+    val widthDp: Float,
     val topDp: Float,
+    val heightDp: Float,
+    /** False while the pill is collapsed: touches pass through the window and [catcher] handles the pill. */
+    val touchable: Boolean,
     val watchOutside: Boolean,
     val shrinkDelayMs: Long,
+    /** Screen rectangle of the collapsed pill for the touch catcher, or null when no catcher is needed. */
+    val catcher: RectDp? = null,
 )
 
 /**
@@ -60,6 +66,9 @@ class IslandWindowController(private val service: Context) {
     private var desired: WindowSpec? = null
     private var shrink: Runnable? = null
     private var onOutside: (() -> Unit)? = null
+
+    private var catcher: PillTouchView? = null
+    private var catcherParams: WindowManager.LayoutParams? = null
 
     private val _screen = MutableStateFlow(ScreenInfo.DEFAULT)
     val screen: StateFlow<ScreenInfo> = _screen.asStateFlow()
@@ -123,9 +132,89 @@ class IslandWindowController(private val service: Context) {
         }
     }
 
+    /** Adds the invisible touch catcher for the collapsed pill. Safe to call once after [attach]. */
+    internal fun attachCatcher(callbacks: PillTouchView.Callbacks) {
+        if (catcher != null || view == null) return
+        try {
+            val v = PillTouchView(ctx)
+            v.callbacks = callbacks
+            val lp = WindowManager.LayoutParams(
+                1,
+                1,
+                WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
+                BASE_FLAGS or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE,
+                PixelFormat.TRANSLUCENT,
+            )
+            lp.gravity = Gravity.TOP or Gravity.START
+            lp.x = 0
+            lp.y = 0
+            lp.title = "NOVA PILL touch"
+            if (Build.VERSION.SDK_INT >= 30) {
+                lp.layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
+                lp.setFitInsetsTypes(0)
+            } else if (Build.VERSION.SDK_INT >= 28) {
+                lp.layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
+            }
+            wm.addView(v, lp)
+            catcher = v
+            catcherParams = lp
+            desired?.let { placeCatcher(it) }
+        } catch (e: Exception) {
+            lastError = "catcher: ${e.javaClass.simpleName}"
+        }
+    }
+
+    /** Moves the catcher over the collapsed pill, or parks it (1 px, not touchable) when there is nothing to catch. */
+    private fun placeCatcher(spec: WindowSpec) {
+        val v = catcher ?: return
+        val lp = catcherParams ?: return
+        val rect = spec.catcher
+        val d = ctx.resources.displayMetrics.density
+        val flags: Int
+        val x: Int
+        val y: Int
+        val w: Int
+        val h: Int
+        if (rect == null || !spec.visible || spec.fullscreen) {
+            flags = BASE_FLAGS or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE
+            x = 0
+            y = 0
+            w = 1
+            h = 1
+        } else {
+            flags = BASE_FLAGS
+            // A little slop around the pill makes a 38 dp tall target easier to hit.
+            x = ((rect.left - CATCHER_SLOP_DP) * d).roundToInt().coerceAtLeast(0)
+            y = ((rect.top - CATCHER_SLOP_DP) * d).roundToInt().coerceAtLeast(0)
+            w = ((rect.width + 2f * CATCHER_SLOP_DP) * d).roundToInt().coerceAtLeast(1)
+            h = ((rect.bottom - rect.top + 2f * CATCHER_SLOP_DP) * d).roundToInt().coerceAtLeast(1)
+        }
+        if (lp.x == x && lp.y == y && lp.width == w && lp.height == h && lp.flags == flags) return
+        lp.x = x
+        lp.y = y
+        lp.width = w
+        lp.height = h
+        lp.flags = flags
+        try {
+            wm.updateViewLayout(v, lp)
+        } catch (e: IllegalArgumentException) {
+            lastError = "catcher layout: ${e.message?.take(60)}"
+        }
+    }
+
     fun detach() {
         shrink?.let { handler.removeCallbacks(it) }
         shrink = null
+        catcher?.let {
+            it.callbacks = null
+            try {
+                wm.removeViewImmediate(it)
+            } catch (_: Exception) {
+                // already removed
+            }
+        }
+        catcher = null
+        catcherParams = null
         val v = view
         view = null
         if (v != null) {
@@ -176,27 +265,35 @@ class IslandWindowController(private val service: Context) {
 
     fun apply(spec: WindowSpec) {
         desired = spec
+        placeCatcher(spec)
         if (view == null) return
         val target = targetOf(spec)
         val cur = applied ?: return
-        val grows = target.w >= cur.w && target.h >= cur.h
-        if (grows) {
-            cancelShrink()
-            commit(target)
-            return
+        val sameFrame = target.x == cur.x && target.y == cur.y && target.w == cur.w
+        val growsHeight = target.h >= cur.h
+        when {
+            // Only the bottom edge changes (or only the flags): safe to apply at once.
+            spec.visible && sameFrame && growsHeight -> {
+                cancelShrink()
+                commit(target)
+            }
+            // The frame itself changes (first show, rotation, settings): nothing sensible to hold.
+            spec.visible && !sameFrame -> {
+                cancelShrink()
+                commit(target)
+            }
+            // Shrinking, or hiding: keep the current size for the length of the morph, flags apply now.
+            else -> {
+                commit(Applied(cur.w, cur.h, cur.x, cur.y, target.flags))
+                cancelShrink()
+                val task = Runnable {
+                    shrink = null
+                    desired?.let { commit(targetOf(it)) }
+                }
+                shrink = task
+                handler.postDelayed(task, spec.shrinkDelayMs)
+            }
         }
-        // Shrinking: keep the larger window (centred on the new position) until the morph is done.
-        val holdW = max(target.w, cur.w)
-        val holdH = max(target.h, cur.h)
-        val holdX = target.x + target.w / 2 - holdW / 2
-        commit(Applied(holdW, holdH, holdX, target.y, target.flags))
-        cancelShrink()
-        val task = Runnable {
-            shrink = null
-            desired?.let { commit(targetOf(it)) }
-        }
-        shrink = task
-        handler.postDelayed(task, spec.shrinkDelayMs)
     }
 
     private fun cancelShrink() {
@@ -207,8 +304,8 @@ class IslandWindowController(private val service: Context) {
     private fun targetOf(spec: WindowSpec): Applied {
         val d = ctx.resources.displayMetrics.density
         var flags = BASE_FLAGS
-        if (!spec.visible) flags = flags or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE
-        if (spec.visible && spec.watchOutside) flags = flags or WindowManager.LayoutParams.FLAG_WATCH_OUTSIDE_TOUCH
+        if (!spec.visible || !spec.touchable) flags = flags or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE
+        if (spec.visible && spec.touchable && spec.watchOutside) flags = flags or WindowManager.LayoutParams.FLAG_WATCH_OUTSIDE_TOUCH
         val cur = applied
         if (!spec.visible) {
             return Applied(1, 1, cur?.x ?: 0, cur?.y ?: 0, flags)
@@ -217,9 +314,9 @@ class IslandWindowController(private val service: Context) {
             val s = _screen.value
             return Applied((s.widthDp * d).roundToInt(), (s.heightDp * d).roundToInt(), 0, 0, flags)
         }
-        val w = ((spec.widthDp + 2f * IslandLayout.WINDOW_PAD_H_DP) * d).roundToInt()
-        val h = ((spec.heightDp + IslandLayout.WINDOW_PAD_BOTTOM_DP) * d).roundToInt()
-        val x = ((spec.leftDp - IslandLayout.WINDOW_PAD_H_DP) * d).roundToInt()
+        val w = (spec.widthDp * d).roundToInt()
+        val h = (spec.heightDp * d).roundToInt()
+        val x = (spec.leftDp * d).roundToInt()
         val y = (spec.topDp * d).roundToInt()
         return Applied(w, h, x, y, flags)
     }
@@ -307,6 +404,7 @@ class IslandWindowController(private val service: Context) {
     }
 
     private companion object {
+        const val CATCHER_SLOP_DP = 6f
         const val BASE_FLAGS = WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
             WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL or
             WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or

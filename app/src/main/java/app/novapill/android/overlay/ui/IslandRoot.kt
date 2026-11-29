@@ -33,12 +33,16 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.drawscope.inset
+import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
@@ -48,6 +52,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.novapill.android.core.CardKind
@@ -64,6 +69,7 @@ import app.novapill.android.ui.theme.NovaType
 import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.min
+import kotlin.math.roundToInt
 
 /** Matches IslandCoordinator.EXPANDED_TOP_PADDING_DP: the content of a tall panel starts this far below the top edge. */
 private const val EXPANDED_TOP_PADDING_DP = 16f
@@ -87,15 +93,16 @@ fun IslandRoot(ui: IslandUi, actions: IslandActions, modifier: Modifier = Modifi
         if (ui.repositioning) {
             RepositionLayer(ui, actions, modifier)
         } else {
-            Box(modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
-                Pill(ui, actions, interactive = true)
+            // The window frame never moves or resizes sideways, so the pill is placed inside it by absolute offsets.
+            Box(modifier.fillMaxSize()) {
+                Pill(ui, actions, interactive = true, positioned = true)
             }
         }
     }
 }
 
 @Composable
-private fun Pill(ui: IslandUi, actions: IslandActions, interactive: Boolean) {
+private fun Pill(ui: IslandUi, actions: IslandActions, interactive: Boolean, positioned: Boolean) {
     val s = ui.settings
     val g = ui.geometry
     val reduced = ui.reducedMotion
@@ -107,14 +114,25 @@ private fun Pill(ui: IslandUi, actions: IslandActions, interactive: Boolean) {
     )
     if (!ui.visible && shown < 0.01f) return
 
-    val spec: AnimationSpec<Dp> = if (reduced) tween(140) else spring(dampingRatio = 0.76f, stiffness = 340f)
+    val spec: AnimationSpec<Dp> = if (reduced) tween(140) else spring(dampingRatio = 0.78f, stiffness = 320f)
     val width by animateDpAsState(g.size.widthDp.dp, spec, label = "pillWidth")
     val height by animateDpAsState(g.size.heightDp.dp, spec, label = "pillHeight")
     val corner by animateDpAsState(g.size.cornerDp.dp, spec, label = "pillCorner")
+    // The centre is animated in screen coordinates and the (fixed) window frame is subtracted when placing, so a
+    // pill whose centre differs between sizes slides smoothly instead of jumping.
+    val centerX by animateDpAsState(g.placement.centerXDp.dp, spec, label = "pillCenter")
+    val frameLeft = g.window.leftDp
 
     val media = rememberLatest(ui.media)
     val peek = rememberLatest(ui.peek)
     val mediaAccent = remember(media?.accentArgb, s.accentIntensity) { readableAccent(media?.accentArgb, s.accentIntensity) }
+
+    val glowTarget = if (s.musicGlow && ui.card == CardKind.MEDIA && (ui.kind == PillKind.EXPANDED || ui.kind == PillKind.COMPACT)) {
+        s.glowIntensity / 100f
+    } else {
+        0f
+    }
+    val glow = animateFloatAsState(glowTarget, tween(if (reduced) 80 else 420), label = "glow")
 
     val pulse = remember { Animatable(0f) }
     LaunchedEffect(ui.peek?.key, reduced) {
@@ -135,8 +153,19 @@ private fun Pill(ui: IslandUi, actions: IslandActions, interactive: Boolean) {
         token = if (ui.kind == PillKind.PEEK || ui.kind == PillKind.PEEK_CALL) ui.peek?.key ?: peek?.key.orEmpty() else "",
     )
 
+    val shape: Shape = if (g.notch) NotchShape(IslandLayout.NOTCH_EAR_DP, corner.value) else RoundedCornerShape(corner)
+
     Box(
         Modifier
+            .then(
+                if (positioned) {
+                    Modifier.offset {
+                        IntOffset((centerX.toPx() - frameLeft * density - width.toPx() / 2f).roundToInt(), 0)
+                    }
+                } else {
+                    Modifier
+                },
+            )
             .size(width, height)
             .graphicsLayer {
                 alpha = shown
@@ -145,27 +174,64 @@ private fun Pill(ui: IslandUi, actions: IslandActions, interactive: Boolean) {
                 scaleY = k
                 transformOrigin = TransformOrigin(0.5f, 0f)
             }
-            .clip(RoundedCornerShape(corner))
+            .clip(shape)
             .background(Color.Black.copy(alpha = s.opacityPercent / 100f))
+            .drawBehind {
+                val a = glow.value
+                if (a > 0.01f) {
+                    // A soft, wide glow rising from the bottom edge in the colour of the track's artwork.
+                    val strength = a * 0.5f
+                    withTransform({ scale(1f, 0.5f, pivot = Offset(size.width / 2f, size.height)) }) {
+                        drawRect(
+                            Brush.radialGradient(
+                                colors = listOf(
+                                    mediaAccent.copy(alpha = strength),
+                                    mediaAccent.copy(alpha = strength * 0.35f),
+                                    Color.Transparent,
+                                ),
+                                center = Offset(size.width / 2f, size.height),
+                                radius = size.width * 0.8f,
+                            ),
+                        )
+                    }
+                }
+            }
             .drawWithContent {
                 drawContent()
                 val p = pulse.value
-                if (borderLevel > 0f || p > 0f) {
-                    val stroke = 1.dp.toPx()
-                    val radius = corner.toPx().coerceAtMost(size.minDimension / 2f)
-                    val crimson = max(0.9f * borderLevel, 0.9f * p)
-                    drawRoundRect(
-                        brush = Brush.linearGradient(
-                            listOf(
-                                Color.White.copy(alpha = 0.07f + 0.10f * borderLevel + 0.12f * p),
-                                NovaColors.Crimson.copy(alpha = crimson),
-                            ),
-                        ),
-                        topLeft = Offset(stroke / 2f, stroke / 2f),
-                        size = Size(size.width - stroke, size.height - stroke),
-                        cornerRadius = CornerRadius(max(0f, radius - stroke / 2f)),
-                        style = Stroke(stroke),
-                    )
+                val bottom = glow.value
+                if (borderLevel > 0f || p > 0f || bottom > 0.01f) {
+                    val stroke = 2.dp.toPx()
+                    inset(stroke / 2f) {
+                        val outline = shape.createOutline(this.size, layoutDirection, this)
+                        val crimson = max(0.9f * borderLevel, 0.9f * p)
+                        if (borderLevel > 0f || p > 0f) {
+                            drawOutline(
+                                outline = outline,
+                                brush = Brush.linearGradient(
+                                    listOf(
+                                        Color.White.copy(alpha = 0.07f + 0.10f * borderLevel + 0.12f * p),
+                                        NovaColors.Crimson.copy(alpha = crimson),
+                                    ),
+                                ),
+                                style = Stroke(stroke),
+                            )
+                        }
+                        if (bottom > 0.01f) {
+                            // The border at the bottom takes the track's colour and fades out towards the top.
+                            drawOutline(
+                                outline = outline,
+                                brush = Brush.verticalGradient(
+                                    colorStops = arrayOf(
+                                        0f to Color.Transparent,
+                                        0.5f to Color.Transparent,
+                                        1f to mediaAccent.copy(alpha = 0.8f * bottom),
+                                    ),
+                                ),
+                                style = Stroke(stroke),
+                            )
+                        }
+                    }
                 }
             }
             .then(if (interactive) Modifier.pillGestures(latestUi, latestActions) else Modifier),
@@ -173,7 +239,7 @@ private fun Pill(ui: IslandUi, actions: IslandActions, interactive: Boolean) {
         Crossfade(
             targetState = key,
             modifier = Modifier.fillMaxSize(),
-            animationSpec = tween(if (reduced) 80 else 220),
+            animationSpec = tween(if (reduced) 80 else 240),
             label = "panel",
         ) { k ->
             PanelFrame(k, ui, media, peek, mediaAccent, actions)
@@ -206,18 +272,22 @@ private fun PanelFrame(
         idleInfo = s.idleInfo,
         peekTall = peek?.body != null,
         cutoutWidthDp = g.cutoutWidthDp,
+        notch = g.notch,
     )
     val natural = IslandLayout.size(request, s, screen)
     val extra = if (key.kind == PillKind.EXPANDED) max(0f, g.contentTopInsetDp - EXPANDED_TOP_PADDING_DP) else 0f
     val panelHeight = if (key.kind == PillKind.EXPANDED) min(natural.heightDp + extra, g.screenHeightDp - 24f) else natural.heightDp
     val topPad = max(EXPANDED_TOP_PADDING_DP, g.contentTopInsetDp)
     val accent = if (key.card == CardKind.MEDIA) mediaAccent else NovaColors.Crimson
+    // The concave ears of the notch look belong to the shape; the content stays between them.
+    val ears = if (g.notch) IslandLayout.NOTCH_EAR_DP else 0f
+    val contentWidth = natural.widthDp - 2f * ears
 
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
-        Box(Modifier.requiredSize(natural.widthDp.dp, panelHeight.dp)) {
+        Box(Modifier.requiredSize(natural.widthDp.dp, panelHeight.dp).padding(horizontal = ears.dp)) {
             when (key.kind) {
-                PillKind.IDLE -> IdlePanel(ui, natural.widthDp)
-                PillKind.COMPACT -> CompactPanel(ui, key.card, media, natural.widthDp, accent)
+                PillKind.IDLE -> IdlePanel(ui, contentWidth)
+                PillKind.COMPACT -> CompactPanel(ui, key.card, media, contentWidth, accent)
                 PillKind.PEEK -> PeekPanel(peek, actions)
                 PillKind.PEEK_CALL -> CallPanel(peek, actions, ui.reducedMotion)
                 PillKind.EXPANDED -> when (key.card) {
@@ -343,7 +413,7 @@ private fun RepositionLayer(ui: IslandUi, actions: IslandActions, modifier: Modi
             },
     ) {
         Box(Modifier.offset(x = (g.placement.leftDp + g.dragDxDp).dp, y = (g.placement.topDp + g.dragDyDp).dp)) {
-            Pill(ui, actions, interactive = false)
+            Pill(ui, actions, interactive = false, positioned = false)
         }
         Column(
             Modifier

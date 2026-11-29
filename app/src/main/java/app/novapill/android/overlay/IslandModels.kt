@@ -62,6 +62,10 @@ data class PillGeometry(
     val dragDyDp: Float = 0f,
     /** Width of a roughly centred camera hole at the top, or 0 when there is none. */
     val cutoutWidthDp: Float = 0f,
+    /** The overlay window's fixed frame. The pill is placed inside it by absolute offsets. */
+    val window: WindowFrame = WindowFrame(0f, 0f, 0f),
+    /** Notch look (concave ears, attached to the top edge) instead of the floating island. */
+    val notch: Boolean = false,
 )
 
 /** The single immutable description of everything the island draws. The Compose UI renders only this. */
