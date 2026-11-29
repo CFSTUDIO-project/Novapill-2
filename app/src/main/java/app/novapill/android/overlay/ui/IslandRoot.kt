@@ -129,12 +129,13 @@ private fun Pill(ui: IslandUi, actions: IslandActions, interactive: Boolean, pos
     val peek = rememberLatest(ui.peek)
     val mediaAccent = remember(media?.accentArgb, s.accentIntensity) { readableAccent(media?.accentArgb, s.accentIntensity) }
 
-    val glowTarget = if (s.musicGlow && ui.card == CardKind.MEDIA && (ui.kind == PillKind.EXPANDED || ui.kind == PillKind.COMPACT)) {
-        s.glowIntensity / 100f
-    } else {
-        0f
-    }
+    // The soft glow rises from the bottom of the collapsed music pill; the expanded cards draw their own haze, but
+    // both share the coloured border along the bottom edge, which follows the track's artwork colour.
+    val onMusic = s.musicGlow && ui.card == CardKind.MEDIA
+    val glowTarget = if (onMusic && ui.kind == PillKind.COMPACT) s.glowIntensity / 100f else 0f
+    val borderTarget = if (onMusic && (ui.kind == PillKind.COMPACT || ui.kind == PillKind.EXPANDED)) s.glowIntensity / 100f else 0f
     val glow = animateFloatAsState(glowTarget, tween(if (reduced) 80 else 420), label = "glow")
+    val borderGlow = animateFloatAsState(borderTarget, tween(if (reduced) 80 else 420), label = "borderGlow")
 
     val pulse = remember { Animatable(0f) }
     LaunchedEffect(ui.peek?.key, reduced) {
@@ -201,7 +202,7 @@ private fun Pill(ui: IslandUi, actions: IslandActions, interactive: Boolean, pos
             .drawWithContent {
                 drawContent()
                 val p = pulse.value
-                val bottom = glow.value
+                val bottom = borderGlow.value
                 if (borderLevel > 0f || p > 0f || bottom > 0.01f) {
                     val stroke = 2.dp.toPx()
                     inset(stroke / 2f) {
@@ -291,18 +292,25 @@ private fun PanelFrame(
     val contentWidth = natural.widthDp - 2f * ears
 
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
-        Box(Modifier.requiredSize(natural.widthDp.dp, panelHeight.dp).padding(horizontal = ears.dp)) {
+        Box(Modifier.requiredSize(natural.widthDp.dp, panelHeight.dp)) {
+            // Most panels keep their content between the notch ears; the music cards paint right up to the edge
+            // (their artwork backdrop must not stop short of the ears) and keep only their content inside.
+            val padded = Modifier.fillMaxSize().padding(horizontal = ears.dp)
             when (key.kind) {
-                PillKind.IDLE -> IdlePanel(ui, contentWidth)
-                PillKind.COMPACT -> CompactPanel(ui, key.card, media, contentWidth, accent)
-                PillKind.PEEK -> PeekPanel(peek, actions)
-                PillKind.PEEK_CALL -> CallPanel(peek, actions, ui.reducedMotion)
+                PillKind.IDLE -> Box(padded) { IdlePanel(ui, contentWidth) }
+                PillKind.COMPACT -> Box(padded) { CompactPanel(ui, key.card, media, contentWidth, accent) }
+                PillKind.PEEK -> Box(padded) { PeekPanel(peek, actions) }
+                PillKind.PEEK_CALL -> Box(padded) { CallPanel(peek, actions, ui.reducedMotion) }
                 PillKind.EXPANDED -> when (key.card) {
-                    CardKind.MEDIA -> MediaPanel(ui, media, accent, actions, topPad)
-                    CardKind.TIMER -> TimerPanel(ui, accent, actions, topPad)
-                    CardKind.STOPWATCH -> StopwatchPanel(ui, accent, actions, topPad)
-                    CardKind.RECORD -> RecordPanel(ui, accent, actions, topPad)
-                    CardKind.TOOLS, null -> ToolsPanel(ui, accent, actions, topPad)
+                    CardKind.MEDIA -> if (key.lyrics) {
+                        LyricsPanel(ui, media, accent, actions, topPad, ears)
+                    } else {
+                        MediaPanel(ui, media, accent, actions, topPad, ears)
+                    }
+                    CardKind.TIMER -> Box(padded) { TimerPanel(ui, accent, actions, topPad) }
+                    CardKind.STOPWATCH -> Box(padded) { StopwatchPanel(ui, accent, actions, topPad) }
+                    CardKind.RECORD -> Box(padded) { RecordPanel(ui, accent, actions, topPad) }
+                    CardKind.TOOLS, null -> Box(padded) { ToolsPanel(ui, accent, actions, topPad) }
                 }
             }
         }

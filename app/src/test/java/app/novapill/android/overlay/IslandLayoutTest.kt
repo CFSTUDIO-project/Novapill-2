@@ -69,8 +69,8 @@ class IslandLayoutTest {
     @Test
     fun expandedHeightsStayWithinTheSpecRange() {
         fun h(req: LayoutRequest) = IslandLayout.size(req, s, portrait).heightDp
-        assertEquals(180f, h(LayoutRequest(PillKind.EXPANDED, CardKind.MEDIA, cardCount = 1)), 0.01f)
-        assertEquals(238f, h(LayoutRequest(PillKind.EXPANDED, CardKind.MEDIA, showVolume = true, cardCount = 2)), 0.01f)
+        assertEquals(184f, h(LayoutRequest(PillKind.EXPANDED, CardKind.MEDIA, cardCount = 1)), 0.01f)
+        assertEquals(234f, h(LayoutRequest(PillKind.EXPANDED, CardKind.MEDIA, showVolume = true, cardCount = 2)), 0.01f)
         assertEquals(250f, h(LayoutRequest(PillKind.EXPANDED, CardKind.MEDIA, lyricsOpen = true, showVolume = true, cardCount = 2)), 0.01f)
         assertEquals(148f, h(LayoutRequest(PillKind.EXPANDED, CardKind.TIMER)), 0.01f)
         assertTrue(h(LayoutRequest(PillKind.EXPANDED, CardKind.TOOLS, cardCount = 3)) <= 330f)
@@ -123,6 +123,31 @@ class IslandLayoutTest {
             assertTrue(p.leftDp + size.widthDp <= frame.leftDp + frame.widthDp - IslandLayout.WINDOW_PAD_H_DP + 0.01f)
         }
         assertEquals(frame.topDp, IslandLayout.placement(IslandLayout.size(LayoutRequest(PillKind.IDLE), s, portrait), s, portrait).topDp, 0.01f)
+    }
+
+    @Test
+    fun lyricsCardIsWiderAndLowerInLandscape() {
+        val land = ScreenInfo(860f, 400f, 2.75f, true, 0f, null)
+        val lyrics = IslandLayout.size(LayoutRequest(PillKind.EXPANDED, CardKind.MEDIA, lyricsOpen = true), s, land)
+        assertEquals(IslandLayout.LYRICS_CARD_LANDSCAPE_DP, lyrics.heightDp, 0.01f)
+        assertEquals(460f, lyrics.widthDp, 0.01f)
+        // The player card keeps its ordinary width in landscape.
+        val player = IslandLayout.size(LayoutRequest(PillKind.EXPANDED, CardKind.MEDIA), s, land)
+        assertTrue(player.widthDp < lyrics.widthDp)
+        // Portrait is unchanged.
+        val portraitLyrics = IslandLayout.size(LayoutRequest(PillKind.EXPANDED, CardKind.MEDIA, lyricsOpen = true), s, portrait)
+        assertEquals(IslandLayout.LYRICS_CARD_DP, portraitLyrics.heightDp, 0.01f)
+        assertEquals(344f, portraitLyrics.widthDp, 0.01f)
+    }
+
+    @Test
+    fun windowFrameCoversTheLandscapeLyricsCard() {
+        val land = ScreenInfo(860f, 400f, 2.75f, true, 0f, null)
+        val frame = IslandLayout.windowFrame(s, land, 0f, false)
+        val size = IslandLayout.size(LayoutRequest(PillKind.EXPANDED, CardKind.MEDIA, lyricsOpen = true), s, land)
+        val p = IslandLayout.placement(size, s, land)
+        assertTrue(p.leftDp >= frame.leftDp + IslandLayout.WINDOW_PAD_H_DP - 0.01f)
+        assertTrue(p.leftDp + size.widthDp <= frame.leftDp + frame.widthDp - IslandLayout.WINDOW_PAD_H_DP + 0.01f)
     }
 
     @Test

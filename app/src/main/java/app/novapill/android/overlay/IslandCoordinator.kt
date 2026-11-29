@@ -353,8 +353,11 @@ class IslandCoordinator(
             else -> PillKind.COMPACT
         }
         val lyricsOn = lyricsOpen && kind == PillKind.EXPANDED && card == CardKind.MEDIA && media != null && media.hasTitle
+        // The collapsed music pill can show the line being sung, so it needs the lyrics too (only when the user
+        // allows it; whether anything is fetched online is still the lyrics provider setting's decision).
+        val compactLyricsOn = s.compactLyrics && kind == PillKind.COMPACT && card == CardKind.MEDIA && media != null && media.hasTitle
 
-        updateLyricsRequest(lyricsOn, media?.trackId, media)
+        updateLyricsRequest(lyricsOn || compactLyricsOn, media?.trackId, media)
         val toolsShown = kind == PillKind.EXPANDED && card == CardKind.TOOLS
         if (toolsShown && !toolsWereShown) {
             // The panel just opened: read the real torch state again and refresh the two cheap facts it shows.

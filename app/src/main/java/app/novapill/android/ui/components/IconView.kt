@@ -2,6 +2,7 @@ package app.novapill.android.ui.components
 
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -12,6 +13,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
@@ -58,6 +60,7 @@ fun Modifier.pressable(
     enabled: Boolean = true,
     label: String? = null,
     pressedScale: Float = 0.94f,
+    wash: Color = Color.Unspecified,
     onClick: () -> Unit,
 ): Modifier = composed {
     val source = remember { MutableInteractionSource() }
@@ -67,8 +70,25 @@ fun Modifier.pressable(
         animationSpec = spring(dampingRatio = 0.62f, stiffness = 900f),
         label = "press",
     )
+    // A soft round wash that blooms under the finger and fades out after it lifts.
+    val washLevel by animateFloatAsState(
+        targetValue = if (pressed && enabled) 1f else 0f,
+        animationSpec = tween(if (pressed) 70 else 280),
+        label = "pressWash",
+    )
+    val washed = if (wash != Color.Unspecified) {
+        Modifier.drawWithContent {
+            drawContent()
+            if (washLevel > 0.01f) {
+                drawCircle(wash.copy(alpha = wash.alpha * washLevel), radius = this.size.minDimension / 2f * (0.8f + 0.2f * washLevel))
+            }
+        }
+    } else {
+        Modifier
+    }
     val described = if (label != null) Modifier.semantics { contentDescription = label } else Modifier
     this
+        .then(washed)
         .graphicsLayer {
             scaleX = scale
             scaleY = scale

@@ -78,7 +78,7 @@ object IslandLayout {
     private const val CUTOUT_CONTENT_MARGIN_DP = 8f
     private const val TALL_PEEK_DP = 68f
     private const val IDLE_SIDE_DP = 52f
-    private const val IDLE_SIDE_FULL_DP = 84f
+    private const val IDLE_SIDE_FULL_DP = 88f
     private const val IDLE_SIDE_PAD_DP = 10f
     /** Extra clearance between the camera hole and the idle pill's content. */
     const val CUTOUT_GAP_DP = 14f
@@ -86,6 +86,18 @@ object IslandLayout {
     const val NOTCH_EAR_DP = 12f
     /** Height of the lyrics card: artwork + transport on the left, the lyric lines on the right. */
     const val LYRICS_CARD_DP = 236f
+
+    /** In landscape the lyrics card is lower and wider: the screen is short, but there is plenty of room sideways. */
+    const val LYRICS_CARD_LANDSCAPE_DP = 196f
+    private const val LYRICS_WIDTH_LANDSCAPE_DP = 460f
+
+    /** Rows of the expanded music card (portrait and landscape); the panel and this layout use the same numbers. */
+    const val PLAYER_TOP_DP = 16f
+    const val PLAYER_GAP_DP = 10f
+    const val PLAYER_PROGRESS_DP = 26f
+    const val PLAYER_CONTROLS_DP = 64f
+    const val PLAYER_VOLUME_DP = 36f
+    const val PLAYER_BOTTOM_DP = 12f
     /** Fixed height of the quick panel so switching pages never resizes the window. */
     const val QUICK_PANEL_BODY_DP = 300f
 
@@ -97,7 +109,10 @@ object IslandLayout {
 
     fun collapsedHeight(s: NovaSettings): Float = s.heightDp.toFloat()
 
-    fun expandedWidth(s: NovaSettings, screen: ScreenInfo): Float {
+    fun expandedWidth(s: NovaSettings, screen: ScreenInfo, lyrics: Boolean = false): Float {
+        if (lyrics && screen.landscape) {
+            return min(LYRICS_WIDTH_LANDSCAPE_DP, screen.widthDp * 0.62f).coerceAtLeast(MIN_COMPACT_DP)
+        }
         val cap = if (screen.landscape && s.lsAutoAdapt && s.lsCompact) 320f else 344f
         val frac = if (screen.landscape) 0.6f else 0.92f
         return min(cap, screen.widthDp * frac).coerceAtLeast(MIN_COMPACT_DP)
@@ -140,7 +155,7 @@ object IslandLayout {
                 PillSize(w, h, corner(h, 30f, pct))
             }
             PillKind.EXPANDED -> {
-                val w = expandedWidth(s, screen)
+                val w = expandedWidth(s, screen, lyrics = req.card == CardKind.MEDIA && req.lyricsOpen)
                 var h = expandedHeight(req, s, screen)
                 val room = screen.heightDp - 24f
                 h = min(h, room)
@@ -156,13 +171,13 @@ object IslandLayout {
         val compactLs = screen.landscape && s.lsAutoAdapt && s.lsCompact
         val body = when (req.card) {
             CardKind.MEDIA -> if (req.lyricsOpen) {
-                LYRICS_CARD_DP
+                if (screen.landscape) LYRICS_CARD_LANDSCAPE_DP else LYRICS_CARD_DP
             } else {
-                // top 16, header (artwork), 8, progress 30, controls 56, bottom 14
+                // top 16, header (artwork), 10, progress 26, controls 64, volume 36, bottom 12
                 val art = if (compactLs) min(s.artworkSizeDp.toFloat(), 44f) else s.artworkSizeDp.toFloat()
-                var h = 16f + art + 8f + 56f + 14f
-                if (req.showProgress) h += 30f
-                if (req.showVolume) h += 44f
+                var h = PLAYER_TOP_DP + art + PLAYER_GAP_DP + PLAYER_CONTROLS_DP + PLAYER_BOTTOM_DP
+                if (req.showProgress) h += PLAYER_PROGRESS_DP
+                if (req.showVolume) h += PLAYER_VOLUME_DP
                 h
             }
             CardKind.TIMER, CardKind.STOPWATCH -> 148f
@@ -223,20 +238,35 @@ object IslandLayout {
         var minLeft = Float.MAX_VALUE
         var maxRight = -Float.MAX_VALUE
         var top = 0f
-        for (kind in PillKind.entries) {
-            val req = LayoutRequest(
-                kind = kind,
-                card = if (kind == PillKind.EXPANDED) CardKind.TOOLS else null,
-                idleInfo = s.idleInfo,
-                cutoutWidthDp = cutoutWidthDp,
-                notch = notch,
-            )
+        fun cover(req: LayoutRequest) {
             val size = size(req, s, screen)
             val p = placement(size, s, screen, notch)
             minLeft = min(minLeft, p.leftDp)
             maxRight = max(maxRight, p.leftDp + size.widthDp)
             top = p.topDp
         }
+        for (kind in PillKind.entries) {
+            cover(
+                LayoutRequest(
+                    kind = kind,
+                    card = if (kind == PillKind.EXPANDED) CardKind.TOOLS else null,
+                    idleInfo = s.idleInfo,
+                    cutoutWidthDp = cutoutWidthDp,
+                    notch = notch,
+                ),
+            )
+        }
+        // In landscape the lyrics card is the widest thing the pill ever becomes.
+        cover(
+            LayoutRequest(
+                kind = PillKind.EXPANDED,
+                card = CardKind.MEDIA,
+                lyricsOpen = true,
+                idleInfo = s.idleInfo,
+                cutoutWidthDp = cutoutWidthDp,
+                notch = notch,
+            ),
+        )
         val left = (minLeft - WINDOW_PAD_H_DP).coerceAtLeast(0f)
         val right = (maxRight + WINDOW_PAD_H_DP).coerceAtMost(screen.widthDp)
         return WindowFrame(left, (right - left).coerceAtLeast(1f), top)

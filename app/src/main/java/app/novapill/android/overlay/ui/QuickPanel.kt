@@ -153,25 +153,26 @@ private fun WeatherChip(ui: IslandUi) {
     val fahrenheit = TempUnits.useFahrenheit(ui.settings.weatherUnit, Locale.getDefault().country)
     when (val w = ui.tools.weather) {
         is WeatherState.Ready -> {
-            val kind = WeatherCodes.kind(w.info.code, w.info.isDay)
             val tint = if (w.stale) NovaColors.Text3 else NovaColors.Text1
+            val spec = remember(w.info) { glyphFor(w.info) }
+            val clock = rememberFrameClock(ui.settings.weatherAnimated && !ui.reducedMotion, 50L)
             WeatherCell(
-                icon = weatherIcon(kind),
+                leading = { WeatherGlyph(spec.kind, spec.level, 30.dp, clock, dim = w.stale) },
                 tint = tint,
                 value = WeatherCodes.formatTemp(w.info.tempC, fahrenheit),
                 caption = weatherCaption(w.info.place, w.info.fetchedAtMs, w.stale, use24h),
             )
         }
-        WeatherState.Loading -> WeatherCell(NovaIcon.CLOUD, NovaColors.Text3, "…", "Updating")
-        is WeatherState.Unavailable -> WeatherCell(NovaIcon.CLOUD, NovaColors.Text4, "–", "No weather")
+        WeatherState.Loading -> WeatherCell({ NovaIconView(NovaIcon.CLOUD, NovaColors.Text3, size = 22.dp) }, NovaColors.Text3, "…", "Updating")
+        is WeatherState.Unavailable -> WeatherCell({ NovaIconView(NovaIcon.CLOUD, NovaColors.Text4, size = 22.dp) }, NovaColors.Text4, "–", "No weather")
         WeatherState.Idle -> Unit
     }
 }
 
 @Composable
-private fun WeatherCell(icon: NovaIcon, tint: Color, value: String, caption: String) {
+private fun WeatherCell(leading: @Composable () -> Unit, tint: Color, value: String, caption: String) {
     Row(verticalAlignment = Alignment.CenterVertically) {
-        NovaIconView(icon, tint, size = 22.dp)
+        leading()
         Spacer(Modifier.width(6.dp))
         Column(verticalArrangement = Arrangement.Center) {
             PillText(value, NovaType.NumberMid.copy(fontSize = 15.sp), color = tint)

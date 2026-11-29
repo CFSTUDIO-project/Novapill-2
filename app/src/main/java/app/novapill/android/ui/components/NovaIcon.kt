@@ -89,5 +89,9 @@ enum class NovaIcon(vararg val parts: IconPart) {
     DESKTOP(IconPart("M4.6 5.2h14.8a1.4 1.4 0 0 1 1.4 1.4v8.4a1.4 1.4 0 0 1-1.4 1.4H4.6a1.4 1.4 0 0 1-1.4-1.4V6.6a1.4 1.4 0 0 1 1.4-1.4z", false), IconPart("M9 19.6h6M12 16.4v3.2", false)),
     CLIPBOARD(IconPart("M9 4.4h6v2.4H9z", false), IconPart("M8 5.8H6.6A1.6 1.6 0 0 0 5 7.4v11a1.6 1.6 0 0 0 1.6 1.6h10.8a1.6 1.6 0 0 0 1.6-1.6v-11a1.6 1.6 0 0 0-1.6-1.6H16", false)),
     RAM(IconPart("M4 8.6h16v6.8H4z", false), IconPart("M7.4 8.6v-2M11 8.6v-2M14.6 8.6v-2M7.4 15.4v2M11 15.4v2M14.6 15.4v2", false)),
-    FOCUS(IconPart("M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18z", false), IconPart("M8 12h8", false));
+    FOCUS(IconPart("M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18z", false), IconPart("M8 12h8", false)),
+    QUOTE(
+        IconPart("M10.75 7.4v3a5.2 5.2 0 0 1-3.9 5.1l-.5-1.3c1.2-.5 2-1.4 2.2-2.6H6.85a1.8 1.8 0 0 1-1.8-1.8V7.4A1.8 1.8 0 0 1 6.85 5.6h2.1a1.8 1.8 0 0 1 1.8 1.8z", true),
+        IconPart("M18.95 7.4v3a5.2 5.2 0 0 1-3.9 5.1l-.5-1.3c1.2-.5 2-1.4 2.2-2.6h-1.2a1.8 1.8 0 0 1-1.8-1.8V7.4a1.8 1.8 0 0 1 1.8-1.8h2.1a1.8 1.8 0 0 1 1.8 1.8z", true),
+    );
 }
