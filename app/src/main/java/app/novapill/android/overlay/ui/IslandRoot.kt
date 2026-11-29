@@ -40,6 +40,8 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Outline
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.drawscope.inset
 import androidx.compose.ui.graphics.drawscope.withTransform
@@ -203,11 +205,11 @@ private fun Pill(ui: IslandUi, actions: IslandActions, interactive: Boolean, pos
                 if (borderLevel > 0f || p > 0f || bottom > 0.01f) {
                     val stroke = 2.dp.toPx()
                     inset(stroke / 2f) {
-                        val outline = shape.createOutline(this.size, layoutDirection, this)
+                        val path = shape.createOutline(this.size, layoutDirection, this).toPath()
                         val crimson = max(0.9f * borderLevel, 0.9f * p)
                         if (borderLevel > 0f || p > 0f) {
-                            drawOutline(
-                                outline = outline,
+                            drawPath(
+                                path = path,
                                 brush = Brush.linearGradient(
                                     listOf(
                                         Color.White.copy(alpha = 0.07f + 0.10f * borderLevel + 0.12f * p),
@@ -219,14 +221,12 @@ private fun Pill(ui: IslandUi, actions: IslandActions, interactive: Boolean, pos
                         }
                         if (bottom > 0.01f) {
                             // The border at the bottom takes the track's colour and fades out towards the top.
-                            drawOutline(
-                                outline = outline,
+                            drawPath(
+                                path = path,
                                 brush = Brush.verticalGradient(
-                                    colorStops = arrayOf(
-                                        0f to Color.Transparent,
-                                        0.5f to Color.Transparent,
-                                        1f to mediaAccent.copy(alpha = 0.8f * bottom),
-                                    ),
+                                    0f to Color.Transparent,
+                                    0.5f to Color.Transparent,
+                                    1f to mediaAccent.copy(alpha = 0.8f * bottom),
                                 ),
                                 style = Stroke(stroke),
                             )
@@ -246,6 +246,13 @@ private fun Pill(ui: IslandUi, actions: IslandActions, interactive: Boolean, pos
         }
         if (ui.kind == PillKind.EXPANDED) NoticeChip(ui.notice)
     }
+}
+
+/** Any [Outline] as a [Path], so a stroke needs nothing beyond the basic DrawScope API. */
+private fun Outline.toPath(): Path = when (this) {
+    is Outline.Generic -> path
+    is Outline.Rectangle -> Path().apply { addRect(rect) }
+    is Outline.Rounded -> Path().apply { addRoundRect(roundRect) }
 }
 
 @Composable
