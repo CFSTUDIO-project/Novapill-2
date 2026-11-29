@@ -17,22 +17,22 @@ import app.novapill.android.ui.components.NovaCard
 import app.novapill.android.ui.theme.NovaColors
 import app.novapill.android.ui.theme.NovaType
 
-/** What changed in V2, in plain words. Shown once on the dashboard; "Got it" remembers that it was seen. */
-internal val WHATS_NEW_V2: List<String> = listOf(
-    "The flashlight tile now shows what Android reports. A tap that is not confirmed says so instead of pretending.",
-    "A quick panel with a real clock, date, weather and battery, and a second page of tools.",
-    "Notifications show the app, who wrote and a one-line preview, with a Reply button where the app allows it.",
-    "A real screen recorder that saves videos to Movies/NOVA-PILL, and a floating calculator.",
-    "Many more settings: idle pill, tiles, recorder, floating windows.",
+/** What changed in V3, in plain words. Shown once on the dashboard; "Got it" remembers that it was seen. */
+internal val WHATS_NEW_V3: List<String> = listOf(
+    "Redesigned music cards: cover art behind the controls, large synced lyrics that are easy to read, and a small pill that shows the current line.",
+    "Island or Notch: pick the shape in Style & effects. The Notch also switches on by itself in landscape, and you can turn that off.",
+    "Blurred cover backgrounds and a glow in the track's colour, both adjustable or off.",
+    "Real weather art for your city: clouds, sun, rain, heavy rain, snow and storms move in the pill.",
+    "Closing the pill is smoother: it no longer jumps sideways.",
 )
 
 @Composable
 internal fun WhatsNewCard() {
     NovaCard(Modifier.fillMaxWidth().padding(horizontal = 20.dp)) {
         Column(Modifier.padding(horizontal = 18.dp, vertical = 18.dp)) {
-            NText("NEW IN V2 · ${BuildConfig.VERSION_NAME}", style = NovaType.Label, color = NovaColors.Crimson)
+            NText("NEW IN V3 · ${BuildConfig.VERSION_NAME}", style = NovaType.Label, color = NovaColors.Crimson)
             Gap(10)
-            for (line in WHATS_NEW_V2) {
+            for (line in WHATS_NEW_V3) {
                 NText(line, Modifier.padding(bottom = 8.dp), NovaType.Body.copy(fontSize = 14.sp, lineHeight = 20.sp))
             }
             Gap(6)
