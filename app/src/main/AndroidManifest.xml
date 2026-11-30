@@ -23,6 +23,10 @@
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
     <!-- Android 15+: callback when this app's own windows are visible in a screen recording. -->
     <uses-permission android:name="android.permission.DETECT_SCREEN_RECORDING" />
+    <!-- Optional: lets the edge brightness bar change the screen brightness (the user grants it manually in Android). -->
+    <uses-permission
+        android:name="android.permission.WRITE_SETTINGS"
+        tools:ignore="ProtectedPermissions" />
     <!-- Optional: only for "Hide in selected apps" (user grants Usage access manually). -->
     <uses-permission
         android:name="android.permission.PACKAGE_USAGE_STATS"

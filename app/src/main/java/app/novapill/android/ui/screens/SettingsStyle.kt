@@ -192,7 +192,7 @@ internal fun StylePage(nav: SettingsNav) {
 
 /** Shows [content] with a smooth open and close, so dependent controls slide in instead of popping. */
 @Composable
-private fun Collapsible(visible: Boolean, content: @Composable () -> Unit) {
+internal fun Collapsible(visible: Boolean, content: @Composable () -> Unit) {
     AnimatedVisibility(
         visible = visible,
         enter = expandVertically(spring(dampingRatio = 0.9f, stiffness = 500f)) + fadeIn(tween(180)),

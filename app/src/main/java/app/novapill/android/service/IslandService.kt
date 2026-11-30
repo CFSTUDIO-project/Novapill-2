@@ -51,6 +51,7 @@ class IslandService : Service() {
     override fun onConfigurationChanged(newConfig: Configuration) {
         super.onConfigurationChanged(newConfig)
         coordinator?.onConfigurationChanged()
+        NovaGraph.edgeHud.onConfigurationChanged()
     }
 
     override fun onDestroy() {
@@ -111,6 +112,7 @@ class IslandService : Service() {
         NovaGraph.volume.start()
         NovaGraph.record.start()
         NovaGraph.flashlight.start()
+        NovaGraph.edgeHud.start()
         if (!c.start()) {
             stopEngines()
             fail("The overlay could not be added${window.lastError?.let { ": $it" } ?: "."}")
@@ -140,6 +142,7 @@ class IslandService : Service() {
         NovaGraph.record.stop()
         NovaGraph.flashlight.releaseIfOwned()
         NovaGraph.flashlight.stop()
+        NovaGraph.edgeHud.stop()
     }
 
     private fun fail(message: String) {

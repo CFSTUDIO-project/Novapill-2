@@ -25,6 +25,7 @@ private fun iconFor(section: SettingsSection): NovaIcon = when (section) {
     SettingsSection.GENERAL -> NovaIcon.SLIDERS
     SettingsSection.APPEARANCE -> NovaIcon.PILL
     SettingsSection.STYLE -> NovaIcon.SPARKLE
+    SettingsSection.EDGE_HUD -> NovaIcon.VOLUME
     SettingsSection.BEHAVIOR -> NovaIcon.TOUCH
     SettingsSection.NOTIFICATIONS -> NovaIcon.BELL
     SettingsSection.MUSIC -> NovaIcon.MUSIC
@@ -45,6 +46,7 @@ internal fun SettingsPageScreen(section: SettingsSection, nav: SettingsNav) {
         SettingsSection.GENERAL -> GeneralPage(nav)
         SettingsSection.APPEARANCE -> AppearancePage(nav)
         SettingsSection.STYLE -> StylePage(nav)
+        SettingsSection.EDGE_HUD -> EdgeHudPage(nav)
         SettingsSection.BEHAVIOR -> BehaviorPage(nav)
         SettingsSection.NOTIFICATIONS -> NotificationsPage(nav)
         SettingsSection.MUSIC -> MusicPage(nav)

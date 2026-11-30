@@ -6,6 +6,7 @@ import app.novapill.android.data.SettingsRepository
 import app.novapill.android.lyrics.LyricsRepository
 import app.novapill.android.media.MediaMonitor
 import app.novapill.android.notif.NotificationHub
+import app.novapill.android.overlay.EdgeHud
 import app.novapill.android.overlay.FloatingManager
 import app.novapill.android.record.RecorderHub
 import app.novapill.android.system.SystemFlags
@@ -83,6 +84,8 @@ object NovaGraph {
         private set
     lateinit var floating: FloatingManager
         private set
+    lateinit var edgeHud: EdgeHud
+        private set
     lateinit var deviceStatus: DeviceStatusReader
         private set
 
@@ -122,6 +125,7 @@ object NovaGraph {
         foreground = ForegroundAppMonitor(application, settings, system)
         recorder = RecorderHub(application, mainScope, diagnostics)
         floating = FloatingManager(application, diagnostics)
+        edgeHud = EdgeHud(application, diagnostics)
         deviceStatus = DeviceStatusReader(application, diagnostics)
     }
 }

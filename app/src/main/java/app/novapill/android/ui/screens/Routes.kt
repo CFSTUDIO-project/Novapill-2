@@ -15,6 +15,7 @@ enum class SettingsSection(val title: String, val summary: String) {
     GENERAL("General", "Start-up and reset"),
     APPEARANCE("Appearance", "Size, position, shape, motion feel"),
     STYLE("Style & effects", "Island or Notch, blur, colour glow, weather"),
+    EDGE_HUD("Edge controls", "Volume and brightness bar on the screen edge"),
     BEHAVIOR("Behavior", "Gestures, idle, hiding"),
     NOTIFICATIONS("Notifications", "Peeks, filters, privacy"),
     MUSIC("Music", "Player, lyrics, visualizer"),
