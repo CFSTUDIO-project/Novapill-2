@@ -331,6 +331,9 @@ private fun MorePage(ui: IslandUi, actions: IslandActions) {
         if (s.tileVisible(TileKeys.NOTES)) {
             add(Tile(NovaIcon.NOTE, "Notes", "Floating notes", FloatingKind.NOTES in t.floatingOpen, true) { actions.toggleFloating(FloatingKind.NOTES) })
         }
+        if (s.tileVisible(TileKeys.BROWSER)) {
+            add(Tile(NovaIcon.GLOBE, "Browser", "Floating browser", FloatingKind.BROWSER in t.floatingOpen, true) { actions.toggleFloating(FloatingKind.BROWSER) })
+        }
         if (s.tileVisible(TileKeys.SETTINGS)) {
             add(Tile(NovaIcon.SLIDERS, "Settings", "Android settings", false, true) { actions.openSystemApp(SystemAppKind.SETTINGS) })
         }

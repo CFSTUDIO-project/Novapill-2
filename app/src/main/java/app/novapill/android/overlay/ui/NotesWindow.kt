@@ -503,7 +503,7 @@ private fun SearchField(value: String, onChange: (String) -> Unit, modifier: Mod
 }
 
 @Composable
-private fun HintChip(text: String, modifier: Modifier = Modifier) {
+internal fun HintChip(text: String, modifier: Modifier = Modifier) {
     PillText(
         text,
         NovaType.Caption.copy(fontSize = 12.sp, lineHeight = 16.sp),

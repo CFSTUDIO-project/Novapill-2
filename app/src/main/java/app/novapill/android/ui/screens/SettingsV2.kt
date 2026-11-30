@@ -88,6 +88,8 @@ internal fun QuickPage(nav: SettingsNav) {
         Hairline()
         TileSwitch("Notes", TileKeys.NOTES, s, "The floating notes window. Needs Floating windows to be on.")
         Hairline()
+        TileSwitch("Browser", TileKeys.BROWSER, s, "The floating browser window. Needs Floating windows to be on.")
+        Hairline()
         TileSwitch("Settings", TileKeys.SETTINGS, s, "Opens Android's settings.")
         Hairline()
         TileSwitch("Manual recording timer", TileKeys.MANUAL_TIMER, s, "Only appears when the manual timer is on in Record indicator.")

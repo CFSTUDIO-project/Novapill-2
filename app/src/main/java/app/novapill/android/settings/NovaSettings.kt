@@ -55,7 +55,8 @@ object TileKeys {
     const val SETTINGS = "settings"
     const val MANUAL_TIMER = "manual_timer"
     const val NOTES = "notes"
-    val ALL: Set<String> = setOf(FLASH, STOPWATCH, RECORD, ALARMS, CALENDAR, PHONE, INTERNET, VOLUME, CAMERA, CALCULATOR, SETTINGS, MANUAL_TIMER, NOTES)
+    const val BROWSER = "browser"
+    val ALL: Set<String> = setOf(FLASH, STOPWATCH, RECORD, ALARMS, CALENDAR, PHONE, INTERNET, VOLUME, CAMERA, CALCULATOR, SETTINGS, MANUAL_TIMER, NOTES, BROWSER)
 }
 
 object TempUnits {
