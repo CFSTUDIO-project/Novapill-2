@@ -35,6 +35,7 @@ import app.novapill.android.core.StorageFormat
 import app.novapill.android.core.TimeFormat
 import app.novapill.android.core.TorchPending
 import app.novapill.android.core.TorchStatus
+import app.novapill.android.overlay.FloatingKind
 import app.novapill.android.overlay.IslandActions
 import app.novapill.android.overlay.IslandUi
 import app.novapill.android.settings.TempUnits
@@ -326,6 +327,9 @@ private fun MorePage(ui: IslandUi, actions: IslandActions) {
         }
         if (s.tileVisible(TileKeys.CALCULATOR)) {
             add(Tile(NovaIcon.CALCULATOR, "Calculator", "Floating calculator", t.calculatorOpen, true) { actions.toggleCalculator() })
+        }
+        if (s.tileVisible(TileKeys.NOTES)) {
+            add(Tile(NovaIcon.NOTE, "Notes", "Floating notes", FloatingKind.NOTES in t.floatingOpen, true) { actions.toggleFloating(FloatingKind.NOTES) })
         }
         if (s.tileVisible(TileKeys.SETTINGS)) {
             add(Tile(NovaIcon.SLIDERS, "Settings", "Android settings", false, true) { actions.openSystemApp(SystemAppKind.SETTINGS) })

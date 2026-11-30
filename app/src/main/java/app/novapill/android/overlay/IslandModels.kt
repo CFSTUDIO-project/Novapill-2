@@ -42,6 +42,8 @@ data class ToolsUi(
     val page: Int = 0,
     val device: DeviceStatus = DeviceStatus.UNKNOWN,
     val calculatorOpen: Boolean = false,
+    /** Which floating tool windows are open right now. */
+    val floatingOpen: Set<FloatingKind> = emptySet(),
     /** The screen recorder is preparing, recording or stopping. */
     val recorderBusy: Boolean = false,
 ) {
@@ -147,6 +149,9 @@ interface IslandActions {
     fun recorderDismiss()
     fun toggleCalculator()
 
+    /** Opens the floating tool window of this kind, or closes it when it is already open. */
+    fun toggleFloating(kind: FloatingKind)
+
     fun peekTap()
     fun peekAnswer()
     fun peekDecline()
@@ -204,6 +209,7 @@ open class NoopIslandActions : IslandActions {
     override fun recorderOpenSaved() {}
     override fun recorderDismiss() {}
     override fun toggleCalculator() {}
+    override fun toggleFloating(kind: FloatingKind) {}
     override fun peekTap() {}
     override fun peekAnswer() {}
     override fun peekDecline() {}

@@ -2,6 +2,7 @@ package app.novapill.android
 
 import android.app.Application
 import android.content.Context
+import app.novapill.android.data.NotesDb
 import app.novapill.android.data.SettingsRepository
 import app.novapill.android.lyrics.LyricsRepository
 import app.novapill.android.media.MediaMonitor
@@ -86,6 +87,8 @@ object NovaGraph {
         private set
     lateinit var edgeHud: EdgeHud
         private set
+    lateinit var notes: NotesDb
+        private set
     lateinit var deviceStatus: DeviceStatusReader
         private set
 
@@ -126,6 +129,7 @@ object NovaGraph {
         recorder = RecorderHub(application, mainScope, diagnostics)
         floating = FloatingManager(application, diagnostics)
         edgeHud = EdgeHud(application, diagnostics)
+        notes = NotesDb(application)
         deviceStatus = DeviceStatusReader(application, diagnostics)
     }
 }

@@ -23,6 +23,7 @@ internal val WHATS_NEW_V3: List<String> = listOf(
     "Island or Notch: pick the shape in Style & effects. The Notch also switches on by itself in landscape, and you can turn that off.",
     "Blurred cover backgrounds and a glow in the track's colour, both adjustable or off.",
     "A slim volume and brightness bar slides out of the screen edge. Drag it to change the level; choose the side and the height.",
+    "Floating Notes (Quick panel, More): a draggable, resizable notes window with search, rename, pin, autosave, paste from the clipboard and share.",
     "Real weather art for your city: clouds, sun, rain, heavy rain, snow and storms move in the pill.",
     "Closing the pill is smoother: it no longer jumps sideways.",
 )

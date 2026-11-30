@@ -150,6 +150,7 @@ class IslandCoordinator(
         observe(g.flashlight.state)
         observe(g.recorder.state)
         observe(g.floating.calculatorOpen)
+        observe(g.floating.open)
         observe(g.system.screenOn)
         observe(g.system.powerSave)
         observe(g.foreground.foreground)
@@ -228,6 +229,7 @@ class IslandCoordinator(
         page = toolsPage,
         device = deviceStatus,
         calculatorOpen = g.floating.calculatorOpen.value,
+        floatingOpen = g.floating.open.value,
         recorderBusy = g.recorder.state.value.busy,
     )
 
@@ -757,15 +759,17 @@ class IslandCoordinator(
         refresh()
     }
 
-    override fun toggleCalculator() {
+    override fun toggleCalculator() = toggleFloating(FloatingKind.CALCULATOR)
+
+    override fun toggleFloating(kind: FloatingKind) {
         haptic()
         val s = settings()
         if (!s.floatingTools) {
             showNotice(context.getString(R.string.floating_off))
             return
         }
-        val wasOpen = g.floating.calculatorOpen.value
-        if (!g.floating.toggleCalculator(s)) {
+        val wasOpen = g.floating.isOpen(kind)
+        if (!g.floating.toggle(kind, s)) {
             showNotice(context.getString(R.string.floating_failed))
             return
         }
