@@ -17,9 +17,9 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 
 /**
- * Knows which app is in the foreground, but only to implement "Hide in selected apps", and only while
- * the user has chosen apps and granted Usage access. Polling is slow (1.5 s), runs only while the screen
- * is on, and stops completely when the list is empty.
+ * Knows which app is in the foreground, but only to implement "Hide in selected apps" and to start Game Boost
+ * when a chosen game opens, and only while the user has chosen apps and granted Usage access. Polling is slow
+ * (1.5 s), runs only while the screen is on, and stops completely when both lists are empty.
  */
 class ForegroundAppMonitor(
     private val context: Context,
@@ -36,7 +36,9 @@ class ForegroundAppMonitor(
         if (job != null) return
         job = scope.launch {
             while (isActive) {
-                val wanted = settings.settings.value.hiddenApps.isNotEmpty() && system.screenOn.value && Permissions.usageAccess(context)
+                val current = settings.settings.value
+                val needed = current.hiddenApps.isNotEmpty() || (current.gameAuto && current.gameApps.isNotEmpty())
+                val wanted = needed && system.screenOn.value && Permissions.usageAccess(context)
                 if (wanted) {
                     poll()
                     delay(POLL_MS)

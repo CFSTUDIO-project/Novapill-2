@@ -60,9 +60,10 @@ object TileKeys {
     const val BLUETOOTH = "bluetooth"
     const val FOCUS = "focus"
     const val APPS = "apps"
+    const val GAME = "game"
     val ALL: Set<String> = setOf(
         FLASH, STOPWATCH, RECORD, ALARMS, CALENDAR, PHONE, INTERNET, VOLUME, CAMERA, CALCULATOR, SETTINGS, MANUAL_TIMER, NOTES, BROWSER,
-        DISPLAY, BLUETOOTH, FOCUS, APPS,
+        DISPLAY, BLUETOOTH, FOCUS, APPS, GAME,
     )
 }
 
@@ -201,6 +202,15 @@ data class NovaSettings(
     val edgeHudBrightness: Boolean = true,
     val edgeHudTimeoutMs: Int = 2200,
     val edgeHudTopDp: Int = 220,
+
+    // K. V3: Game Boost
+    val gameApps: List<String> = emptyList(),
+    val gameAuto: Boolean = true,
+    val gameHud: Boolean = true,
+    val gameModePerformance: Boolean = true,
+    val gameHighRefresh: Boolean = true,
+    val gameClearRam: Boolean = true,
+    val gameFocus: Boolean = false,
 ) {
     fun tileVisible(key: String): Boolean = key !in hiddenTiles
 
@@ -219,6 +229,7 @@ data class NovaSettings(
         val PEEK_DURATIONS_SEC = listOf(2, 3, 4, 6)
         const val MAX_TRACK_OFFSETS = 200
         const val MAX_SHORTCUTS = 4
+        const val MAX_GAMES = 12
         const val CURRENT_WHATS_NEW = 3
         val REC_FPS_CHOICES = listOf(30, 60)
         val REC_COUNTDOWN_CHOICES = listOf(0, 3, 5)
@@ -342,6 +353,14 @@ object NovaSettingsCodec {
         m["edgeHudBrightness"] = s.edgeHudBrightness
         m["edgeHudTimeoutMs"] = s.edgeHudTimeoutMs
         m["edgeHudTopDp"] = s.edgeHudTopDp
+
+        m["gameApps"] = s.gameApps
+        m["gameAuto"] = s.gameAuto
+        m["gameHud"] = s.gameHud
+        m["gameModePerformance"] = s.gameModePerformance
+        m["gameHighRefresh"] = s.gameHighRefresh
+        m["gameClearRam"] = s.gameClearRam
+        m["gameFocus"] = s.gameFocus
         return MiniJson.stringify(m)
     }
 
@@ -379,6 +398,13 @@ object NovaSettingsCodec {
             ?.filter { it.isNotBlank() && it.length <= 200 }
             ?.distinct()
             ?.take(NovaSettings.MAX_SHORTCUTS)
+            ?: emptyList()
+
+        val games = root["gameApps"].asJsonList()
+            ?.mapNotNull { it as? String }
+            ?.filter { it.isNotBlank() && it.length <= 200 }
+            ?.distinct()
+            ?.take(NovaSettings.MAX_GAMES)
             ?: emptyList()
 
         val refresh = int("weatherRefreshMin", d.weatherRefreshMin, 15, 720)
@@ -507,6 +533,14 @@ object NovaSettingsCodec {
             edgeHudBrightness = bool("edgeHudBrightness", d.edgeHudBrightness),
             edgeHudTimeoutMs = int("edgeHudTimeoutMs", d.edgeHudTimeoutMs, 1000, 6000),
             edgeHudTopDp = int("edgeHudTopDp", d.edgeHudTopDp, 60, 600),
+
+            gameApps = games,
+            gameAuto = bool("gameAuto", d.gameAuto),
+            gameHud = bool("gameHud", d.gameHud),
+            gameModePerformance = bool("gameModePerformance", d.gameModePerformance),
+            gameHighRefresh = bool("gameHighRefresh", d.gameHighRefresh),
+            gameClearRam = bool("gameClearRam", d.gameClearRam),
+            gameFocus = bool("gameFocus", d.gameFocus),
         )
     }
 

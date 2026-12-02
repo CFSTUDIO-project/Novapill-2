@@ -23,6 +23,7 @@ enum class SettingsSection(val title: String, val summary: String) {
     SCREEN_RECORDER("Screen recorder", "Quality, sound, countdown"),
     RECORD("Record indicator", "Android's signal and manual timer"),
     FLOATING("Floating windows", "Calculator and app windows"),
+    GAME("Game Boost", "Real frame rate, meters, auto boost"),
     LANDSCAPE("Landscape", "Position and size when rotated"),
     UTILITIES("Utilities", "Clock, timer, weather, shortcuts"),
     PRIVACY("Privacy & Permissions", "What is read, what is stored"),
@@ -35,6 +36,7 @@ enum class PickerPurpose(val title: String, val multiple: Boolean) {
     MUTED_APPS("Muted apps", true),
     PREFERRED_PLAYER("Preferred player", false),
     SHORTCUTS("Shortcut apps", true),
+    GAMES("Games", true),
 }
 
 /** Back-stack entries are saved as short strings so they survive process recreation. */

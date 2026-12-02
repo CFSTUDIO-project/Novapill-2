@@ -203,4 +203,25 @@ class NovaSettingsCodecTest {
         assertEquals(600, clamped.edgeHudTopDp)
         assertEquals(IslandStyle.ISLAND, clamped.islandStyle)
     }
+
+    @Test
+    fun gameBoostSettingsRoundTripAndAreBounded() {
+        val custom = NovaSettings(
+            gameApps = listOf("com.game.a", "com.game.b"),
+            gameAuto = false,
+            gameHud = false,
+            gameModePerformance = false,
+            gameHighRefresh = false,
+            gameClearRam = false,
+            gameFocus = true,
+        )
+        assertEquals(custom, NovaSettingsCodec.decode(NovaSettingsCodec.encode(custom)))
+        val many = (1..40).joinToString(",") { "\"com.game.g$it\"" }
+        val decoded = NovaSettingsCodec.decode("""{"gameApps":[$many,"com.game.g1","",5]}""")
+        assertEquals(NovaSettings.MAX_GAMES, decoded.gameApps.size)
+        assertEquals("com.game.g1", decoded.gameApps.first())
+        assertEquals(true, NovaSettings().gameAuto)
+        assertEquals(false, NovaSettings().gameFocus)
+        assertTrue(TileKeys.GAME in TileKeys.ALL)
+    }
 }

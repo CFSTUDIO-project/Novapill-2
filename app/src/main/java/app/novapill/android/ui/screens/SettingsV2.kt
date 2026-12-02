@@ -90,6 +90,8 @@ internal fun QuickPage(nav: SettingsNav) {
         Hairline()
         TileSwitch("Apps", TileKeys.APPS, s, "A window that opens your apps in floating windows. Needs Shizuku to keep them floating.")
         Hairline()
+        TileSwitch("Game", TileKeys.GAME, s, "A small card with the real frame rate, CPU, GPU and temperature. Needs Floating windows to be on.")
+        Hairline()
         TileSwitch("Camera", TileKeys.CAMERA, s)
         Hairline()
         TileSwitch("Calculator", TileKeys.CALCULATOR, s, "The floating calculator. Needs Floating windows to be on.")

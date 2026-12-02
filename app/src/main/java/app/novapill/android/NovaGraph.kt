@@ -13,6 +13,9 @@ import app.novapill.android.overlay.FloatingManager
 import app.novapill.android.record.RecorderHub
 import app.novapill.android.shell.ShizukuShell
 import app.novapill.android.system.FreeformEngine
+import app.novapill.android.system.GameBoostEngine
+import app.novapill.android.system.GameMonitor
+import app.novapill.android.system.GameSession
 import app.novapill.android.system.SystemControls
 import app.novapill.android.system.SystemFlags
 import app.novapill.android.util.AppInfoCache
@@ -106,6 +109,17 @@ object NovaGraph {
 
     /** Opens other apps in real floating windows (Shizuku) or asks Android the one public way. */
     val freeform: FreeformEngine by lazy { FreeformEngine(app, shizuku, appInfo, diagnostics) }
+
+    /** The Game Boost meters (CPU, GPU, frame rate, temperature, memory). Runs only while something shows them. */
+    val gameMonitor: GameMonitor by lazy { GameMonitor(app, shizuku, appScope, diagnostics) }
+
+    /** What Game Boost changes on the phone, and how it is put back. */
+    val gameBoost: GameBoostEngine by lazy { GameBoostEngine(app, shizuku, diagnostics) }
+
+    /** Starts and ends Game Boost when a chosen game comes to the front. */
+    val gameSession: GameSession by lazy {
+        GameSession(app, settings, foreground, floating, gameMonitor, gameBoost, shizuku, mainScope, diagnostics)
+    }
 
     private val _serviceStatus = MutableStateFlow(ServiceStatus.STOPPED)
     val serviceStatus: StateFlow<ServiceStatus> = _serviceStatus.asStateFlow()

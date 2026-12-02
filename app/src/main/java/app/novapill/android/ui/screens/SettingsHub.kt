@@ -33,6 +33,7 @@ private fun iconFor(section: SettingsSection): NovaIcon = when (section) {
     SettingsSection.SCREEN_RECORDER -> NovaIcon.RECORD
     SettingsSection.RECORD -> NovaIcon.DOT
     SettingsSection.FLOATING -> NovaIcon.WINDOW
+    SettingsSection.GAME -> NovaIcon.GAMEPAD
     SettingsSection.LANDSCAPE -> NovaIcon.ROTATE
     SettingsSection.UTILITIES -> NovaIcon.TIMER
     SettingsSection.PRIVACY -> NovaIcon.SHIELD
@@ -54,6 +55,7 @@ internal fun SettingsPageScreen(section: SettingsSection, nav: SettingsNav) {
         SettingsSection.SCREEN_RECORDER -> ScreenRecorderPage(nav)
         SettingsSection.RECORD -> RecordPage(nav)
         SettingsSection.FLOATING -> FloatingPage(nav)
+        SettingsSection.GAME -> GamePage(nav)
         SettingsSection.LANDSCAPE -> LandscapePage(nav)
         SettingsSection.UTILITIES -> UtilitiesPage(nav)
         SettingsSection.PRIVACY -> PrivacyPage(nav)

@@ -136,6 +136,8 @@ class IslandCoordinator(
         g.flashlight.start()
         g.shizuku.start()
         g.controls.onLeave = { collapse() }
+        g.gameSession.onNotice = { showNotice(it) }
+        g.gameSession.start()
         val ok = window.attach(outsideTouch = { outsideTouch() }) {
             IslandHost(this@IslandCoordinator)
         }
@@ -184,6 +186,8 @@ class IslandCoordinator(
         g.flashlight.stop()
         g.controls.onLeave = null
         g.controls.stop()
+        g.gameSession.onNotice = null
+        g.gameSession.stop()
         g.shizuku.stop()
         g.floating.closeAll()
         window.detach()

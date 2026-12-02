@@ -34,8 +34,12 @@ object GpuReading {
 
     private val GPU_DEVFREQ_NAME = Regex("(?i)(mali|gpu|kgsl|g3d|3d0|ge\\d+)")
 
+    /** Bandwidth and bus governors that are named after the GPU but count megabytes, not megahertz. */
+    private val NOT_A_CLOCK = Regex("(?i)(bw|bus|ddr|llcc|l3|mem)")
+
     /** Entries of /sys/class/devfreq that belong to a GPU. */
-    fun gpuDevfreqDirs(entries: List<String>): List<String> = entries.filter { GPU_DEVFREQ_NAME.containsMatchIn(it) }
+    fun gpuDevfreqDirs(entries: List<String>): List<String> =
+        entries.filter { GPU_DEVFREQ_NAME.containsMatchIn(it) && !NOT_A_CLOCK.containsMatchIn(it) }
 
     /** Turns a raw clock number into MHz. GPUs run between about 50 MHz and 3 GHz, which tells Hz, kHz and MHz apart. */
     fun toMhz(raw: Long): Int? {

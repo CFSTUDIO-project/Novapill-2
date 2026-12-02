@@ -141,6 +141,33 @@ object ShellCommands {
 
     fun listLayers(): String = "dumpsys SurfaceFlinger --list"
 
+    /** The activity that is on top right now; [ForegroundParse] reads the package out of the answer. */
+    fun topActivity(): String = "dumpsys activity activities | grep -E 'topResumedActivity|mResumedActivity|ResumedActivity:' | head -n 4"
+
+    /** Kills every cached background process Android considers safe to kill. Running services and the app in front stay. */
+    fun killAllBackground(): String = "am kill-all"
+
+    fun settingsGet(namespace: String, key: String): String? {
+        if (namespace != "global" && namespace != "system" && namespace != "secure") return null
+        if (!SETTING_KEY.matches(key)) return null
+        return "settings get $namespace $key"
+    }
+
+    fun settingsDelete(namespace: String, key: String): String? {
+        if (namespace != "global" && namespace != "system" && namespace != "secure") return null
+        if (!SETTING_KEY.matches(key)) return null
+        return "settings delete $namespace $key"
+    }
+
+    /**
+     * One look at what this phone has for a Game Boost reading: the CPU cores, the devfreq entries (the GPU is one of
+     * them on most chips) and the thermal zones with their names. The text has no outside values in it.
+     */
+    fun probeSensors(): String =
+        "echo '##cpu'; ls /sys/devices/system/cpu 2>/dev/null; " +
+            "echo '##devfreq'; ls /sys/class/devfreq 2>/dev/null; " +
+            "echo '##zones'; for z in /sys/class/thermal/thermal_zone*; do echo \"\$z \$(cat \$z/type 2>/dev/null)\"; done"
+
     /** `cat` of files for readings that apps cannot always read directly. Paths are checked to stay under /proc or /sys. */
     fun catAll(paths: List<String>): String? {
         val ok = paths.filter { (it.startsWith("/sys/") || it.startsWith("/proc/")) && ".." !in it && it.length <= 200 && it.none { c -> c.isWhitespace() || c == '\'' || c == '"' || c == '`' || c == '$' || c == ';' } }

@@ -27,6 +27,8 @@ internal val WHATS_NEW_V3: List<String> = listOf(
     "Floating Browser (Quick panel, More): search or type an address, back and forward, desktop site, downloads, and your recent sites, in a window you can move and resize.",
     "Your own control sheets in Quick panel, More: Volume (four levels and sound mode), Display (brightness, timeout, dark mode), Internet, Bluetooth and Focus. No Android panels.",
     "Wi-Fi, mobile data, airplane mode, Bluetooth and dark mode switch directly when Shizuku is running and allowed. Without it, the sheet says so and opens Android's own page.",
+    "Apps window (Quick panel, More): start your apps in real floating windows, then move them to the left half, right half or large. Needs Shizuku.",
+    "Game Boost: live meters for frame rate, CPU, GPU, memory and temperature, a small HUD over your game, and a boost that sets Game Mode and the refresh rate, then puts everything back. Frame rate, CPU and GPU need Shizuku.",
     "Real weather art for your city: clouds, sun, rain, heavy rain, snow and storms move in the pill.",
     "Closing the pill is smoother: it no longer jumps sideways.",
 )
