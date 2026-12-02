@@ -88,6 +88,8 @@ internal fun QuickPage(nav: SettingsNav) {
         Hairline()
         TileSwitch("Focus", TileKeys.FOCUS, s, "Do Not Disturb in four levels.")
         Hairline()
+        TileSwitch("Apps", TileKeys.APPS, s, "A window that opens your apps in floating windows. Needs Shizuku to keep them floating.")
+        Hairline()
         TileSwitch("Camera", TileKeys.CAMERA, s)
         Hairline()
         TileSwitch("Calculator", TileKeys.CALCULATOR, s, "The floating calculator. Needs Floating windows to be on.")
@@ -180,7 +182,7 @@ internal fun FloatingPage(nav: SettingsNav) {
             "Floating tools",
             s.floatingTools,
             { v -> save { it.copy(floatingTools = v) } },
-            "A small calculator you can drag, resize and close, above other apps. It uses the same \"Display over other apps\" permission as the pill.",
+            "Calculator, notes, browser and the Apps window float above other apps. Drag, resize and close them. They use the same \"Display over other apps\" permission as the pill.",
         )
 
         SectionLabel("Other apps")
@@ -188,9 +190,9 @@ internal fun FloatingPage(nav: SettingsNav) {
             "Open shortcut apps in a floating window",
             s.floatingExternal,
             { v -> save { it.copy(floatingExternal = v) } },
-            "Asks Android for a freeform window. Many phones ignore the request. When that happens the app opens normally and the pill tells you.",
+            "With Shizuku running and allowed, the app starts in a real freeform window and NOVA PILL checks what Android did. Without it, the app is only asked the public way and most phones open it full screen.",
         )
-        Note("NOVA PILL only uses the public Android API for this. It cannot force another app into a window, and it does not use hidden system features.")
+        Note("Windows of other apps belong to Android, which decides how they look. From the Apps window you can move them to the left half, right half or large, bring them forward or stop the app.")
 
         SectionLabel("Size")
         IntSliderRow(

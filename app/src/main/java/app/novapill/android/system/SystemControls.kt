@@ -30,8 +30,7 @@ import app.novapill.android.core.ShellResult
 import app.novapill.android.core.SvcTarget
 import app.novapill.android.core.WifiParse
 import app.novapill.android.perm.Permissions
-import app.novapill.android.perm.ShizukuState
-import app.novapill.android.shell.PermissionAsk
+import app.novapill.android.shell.ShizukuSetup
 import app.novapill.android.shell.ShizukuShell
 import app.novapill.android.util.Diagnostics
 import app.novapill.android.util.IntentLauncher
@@ -709,42 +708,15 @@ class SystemControls(
     }
 
     private fun setUpShell(): Boolean {
-        shell.refresh()
-        return when (shell.state.value) {
-            ShizukuState.NOT_INSTALLED -> startPage(Intent(Intent.ACTION_VIEW, Uri.parse(SHIZUKU_PAGE)))
-            ShizukuState.NOT_RUNNING -> openShizukuApp("Open the Shizuku app and start it")
-            ShizukuState.PERMISSION_NEEDED -> when (shell.requestPermission()) {
-                PermissionAsk.ASKED -> {
-                    onLeave?.invoke()
-                    true
-                }
-                PermissionAsk.DENIED_BEFORE -> openShizukuApp("Allow NOVA PILL in the Shizuku app")
-                PermissionAsk.FAILED -> {
-                    say("Shizuku did not answer. Try starting it again")
-                    false
-                }
-            }
-            ShizukuState.READY -> {
-                refresh()
-                false
-            }
-        }
-    }
-
-    private fun openShizukuApp(hint: String): Boolean {
-        val intent = app.packageManager.getLaunchIntentForPackage(SHIZUKU_PACKAGE)
-        if (intent == null) {
-            say(hint)
-            return false
-        }
-        say(hint)
-        return startPage(intent)
+        val outcome = ShizukuSetup.next(app, shell)
+        outcome.hint?.let { say(it) }
+        if (outcome.leftApp) onLeave?.invoke()
+        if (!outcome.leftApp && outcome.hint == null) refresh()
+        return outcome.leftApp
     }
 
     private companion object {
         const val VOLUME_CHANGED_ACTION = "android.media.VOLUME_CHANGED_ACTION"
-        const val SHIZUKU_PACKAGE = "moe.shizuku.privileged.api"
-        const val SHIZUKU_PAGE = "https://shizuku.rikka.app/download/"
         val SETTLE_STEPS_MS = longArrayOf(250L, 350L, 600L, 900L, 1_500L)
     }
 }

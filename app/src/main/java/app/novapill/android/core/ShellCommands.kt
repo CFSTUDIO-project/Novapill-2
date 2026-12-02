@@ -39,6 +39,9 @@ object ShellCommands {
         return "am task resize $taskId $left,$top,$right,$bottom"
     }
 
+    /** Brings a task's window to the front. Some phones have no such command; the caller then starts the app again. */
+    fun focusTask(taskId: Int): String? = if (taskId >= 0) "am task focus $taskId" else null
+
     /** Lists the tasks the system knows about; [TaskDump] reads the answer. Only the useful lines come back. */
     fun listTasks(): String = "dumpsys activity activities | grep -E 'Task(Record)?\\{' | head -n 120"
 

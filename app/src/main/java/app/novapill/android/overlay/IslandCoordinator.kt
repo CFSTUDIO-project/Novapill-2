@@ -26,10 +26,9 @@ import app.novapill.android.settings.IdleInfo
 import app.novapill.android.settings.NovaSettings
 import app.novapill.android.settings.NovaSettingsCodec
 import app.novapill.android.system.ControlAction
+import app.novapill.android.system.FreeformResult
 import app.novapill.android.system.ControlSheet
 import app.novapill.android.util.DeviceStatus
-import app.novapill.android.util.Freeform
-import app.novapill.android.util.FreeformOutcome
 import app.novapill.android.util.IntentLauncher
 import app.novapill.android.util.RecordMethod
 import app.novapill.android.util.SystemAppKind
@@ -69,6 +68,7 @@ class IslandCoordinator(
     // Read by initialUi(), so they must be initialised before _ui.
     private var toolsPage = 0
     private var toolsSheet: ControlSheet? = null
+    private var openingApp = false
     private var deviceStatus = DeviceStatus.UNKNOWN
 
     private val _ui = MutableStateFlow(initialUi())
@@ -828,27 +828,19 @@ class IslandCoordinator(
             if (IntentLauncher.start(context, intent)) collapse() else showNotice(context.getString(R.string.app_open_failed))
             return
         }
-        // "Open in a floating window" is a request to Android, and the answer is reported as it is.
-        val screen = window.screen.value
-        val density = context.resources.displayMetrics.density
-        val outcome = Freeform.launch(
-            context,
-            intent,
-            s.floatingWidthPct,
-            s.floatingHeightPct,
-            (screen.widthDp * density).roundToInt(),
-            (screen.heightDp * density).roundToInt(),
-        )
-        when (outcome) {
-            FreeformOutcome.FREEFORM_REQUESTED -> {
+        // "Open in a floating window" is a request. The answer is read back from Android and reported as it is.
+        if (openingApp) return
+        openingApp = true
+        scope.launch {
+            val bounds = g.freeform.nextBounds(s.floatingWidthPct, s.floatingHeightPct)
+            val report = g.freeform.open(packageName, bounds)
+            openingApp = false
+            if (report.result == FreeformResult.FAILED) {
+                showNotice(report.message)
+            } else {
                 collapse()
-                showNotice(context.getString(R.string.freeform_requested))
+                showNotice(report.message)
             }
-            FreeformOutcome.OPENED_NORMALLY -> {
-                collapse()
-                showNotice(context.getString(R.string.freeform_unsupported))
-            }
-            FreeformOutcome.FAILED -> showNotice(context.getString(R.string.app_open_failed))
         }
     }
 

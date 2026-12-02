@@ -134,4 +134,10 @@ class ShellCommandsSetupTest {
             ShellCommands.airplaneLegacy(true),
         )
     }
+
+    @Test
+    fun focusTaskNeedsARealId() {
+        assertEquals("am task focus 42", ShellCommands.focusTask(42))
+        assertEquals(null, ShellCommands.focusTask(-1))
+    }
 }

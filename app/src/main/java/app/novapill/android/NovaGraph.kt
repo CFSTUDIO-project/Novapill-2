@@ -12,6 +12,7 @@ import app.novapill.android.overlay.EdgeHud
 import app.novapill.android.overlay.FloatingManager
 import app.novapill.android.record.RecorderHub
 import app.novapill.android.shell.ShizukuShell
+import app.novapill.android.system.FreeformEngine
 import app.novapill.android.system.SystemControls
 import app.novapill.android.system.SystemFlags
 import app.novapill.android.util.AppInfoCache
@@ -102,6 +103,9 @@ object NovaGraph {
 
     /** Reads and changes volume, screen, radios and Do Not Disturb for the control sheets. Reads only while the Quick panel is open. */
     val controls: SystemControls by lazy { SystemControls(app, shizuku, mainScope, diagnostics) }
+
+    /** Opens other apps in real floating windows (Shizuku) or asks Android the one public way. */
+    val freeform: FreeformEngine by lazy { FreeformEngine(app, shizuku, appInfo, diagnostics) }
 
     private val _serviceStatus = MutableStateFlow(ServiceStatus.STOPPED)
     val serviceStatus: StateFlow<ServiceStatus> = _serviceStatus.asStateFlow()

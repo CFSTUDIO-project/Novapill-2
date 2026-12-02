@@ -579,7 +579,7 @@ private fun LevelContent(icon: NovaIcon, label: String, valueText: String, tint:
 
 /** Pill with a sliding white thumb. [selected] may be -1 when Android holds a value none of the options stands for. */
 @Composable
-private fun Segmented(
+internal fun Segmented(
     options: List<String>,
     selected: Int,
     onSelect: (Int) -> Unit,
