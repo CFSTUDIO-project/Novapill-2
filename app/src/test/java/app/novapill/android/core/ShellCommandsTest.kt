@@ -119,4 +119,19 @@ class ShellCommandsSetupTest {
     fun wifiConnectPicksWpa3WhenAsked() {
         assertEquals("cmd -w wifi connect-network 'Home' wpa3 'secret123'", ShellCommands.wifiConnect("Home", "secret123", true))
     }
+
+    @Test
+    fun fallbackRadioCommands() {
+        assertEquals("cmd wifi set-wifi-enabled enabled", ShellCommands.wifiEnabled(true))
+        assertEquals("cmd wifi set-wifi-enabled disabled", ShellCommands.wifiEnabled(false))
+        assertEquals("cmd bluetooth_manager enable", ShellCommands.bluetoothManager(true))
+        assertEquals("cmd bluetooth_manager disable", ShellCommands.bluetoothManager(false))
+        assertEquals(
+            listOf(
+                "settings put global airplane_mode_on 1",
+                "am broadcast -a android.intent.action.AIRPLANE_MODE --ez state true",
+            ),
+            ShellCommands.airplaneLegacy(true),
+        )
+    }
 }

@@ -61,6 +61,8 @@ data class LayoutRequest(
     val cutoutWidthDp: Float = 0f,
     /** Notch look: the pill hangs from the top edge and gets concave ears, which widen it by [IslandLayout.NOTCH_EAR_DP] per side. */
     val notch: Boolean = false,
+    /** A control sheet (Volume, Display, Internet, Bluetooth, Focus) is open over the Quick panel; it needs a little more room. */
+    val toolsTall: Boolean = false,
 )
 
 /**
@@ -100,6 +102,9 @@ object IslandLayout {
     const val PLAYER_BOTTOM_DP = 12f
     /** Fixed height of the quick panel so switching pages never resizes the window. */
     const val QUICK_PANEL_BODY_DP = 300f
+
+    /** The control sheets are taller than the Quick panel: back row 44, a gap, then room for a slider and a segmented row. */
+    const val QUICK_SHEET_BODY_DP = 352f
 
     fun collapsedWidth(s: NovaSettings, screen: ScreenInfo): Float {
         val base = s.effectiveWidthDp(screen.landscape).toFloat()
@@ -183,7 +188,7 @@ object IslandLayout {
             CardKind.TIMER, CardKind.STOPWATCH -> 148f
             CardKind.RECORD -> 164f
             // Quick panel: header 48, page tabs 24, page 168 (scrolls inside), status strip 18, paddings 12 + 6 + 6 + 6 + 12.
-            CardKind.TOOLS, null -> QUICK_PANEL_BODY_DP
+            CardKind.TOOLS, null -> if (req.toolsTall) QUICK_SHEET_BODY_DP else QUICK_PANEL_BODY_DP
         }
         return body + dots
     }

@@ -25,6 +25,8 @@ import app.novapill.android.settings.ClockFormat
 import app.novapill.android.settings.IdleInfo
 import app.novapill.android.settings.NovaSettings
 import app.novapill.android.settings.NovaSettingsCodec
+import app.novapill.android.system.ControlAction
+import app.novapill.android.system.ControlSheet
 import app.novapill.android.util.DeviceStatus
 import app.novapill.android.util.Freeform
 import app.novapill.android.util.FreeformOutcome
@@ -66,6 +68,7 @@ class IslandCoordinator(
 
     // Read by initialUi(), so they must be initialised before _ui.
     private var toolsPage = 0
+    private var toolsSheet: ControlSheet? = null
     private var deviceStatus = DeviceStatus.UNKNOWN
 
     private val _ui = MutableStateFlow(initialUi())
@@ -131,6 +134,8 @@ class IslandCoordinator(
         g.media.start(scope)
         g.foreground.start(scope)
         g.flashlight.start()
+        g.shizuku.start()
+        g.controls.onLeave = { collapse() }
         val ok = window.attach(outsideTouch = { outsideTouch() }) {
             IslandHost(this@IslandCoordinator)
         }
@@ -160,6 +165,7 @@ class IslandCoordinator(
         observe(g.volume.level)
         observe(g.battery.info)
         observe(g.weather.state)
+        observe(g.controls.state)
         trigger.trySend(Unit)
         return true
     }
@@ -176,6 +182,9 @@ class IslandCoordinator(
         g.foreground.stop()
         g.flashlight.releaseIfOwned()
         g.flashlight.stop()
+        g.controls.onLeave = null
+        g.controls.stop()
+        g.shizuku.stop()
         g.floating.closeAll()
         window.detach()
         scope.cancel()
@@ -231,6 +240,8 @@ class IslandCoordinator(
         calculatorOpen = g.floating.calculatorOpen.value,
         floatingOpen = g.floating.open.value,
         recorderBusy = g.recorder.state.value.busy,
+        sheet = toolsSheet,
+        controls = g.controls.state.value,
     )
 
     // ---- the reducer: engines in, one IslandUi out ----
@@ -364,9 +375,15 @@ class IslandCoordinator(
         if (toolsShown && !toolsWereShown) {
             // The panel just opened: read the real torch state again and refresh the two cheap facts it shows.
             toolsPage = 0
+            toolsSheet = null
             deviceStatus = g.deviceStatus.read()
             g.flashlight.resync()
             g.weather.refresh()
+            // The control sheets read volume, radios and Do Not Disturb only while the panel is on screen.
+            g.controls.start()
+        } else if (!toolsShown && toolsWereShown) {
+            g.controls.stop()
+            toolsSheet = null
         }
         if (kind == PillKind.IDLE && s.idleInfo == IdleInfo.FULL) g.weather.refresh()
         toolsWereShown = toolsShown
@@ -388,6 +405,7 @@ class IslandCoordinator(
             peekTall = peek?.body != null,
             cutoutWidthDp = cutoutWidthDp,
             notch = notch,
+            toolsTall = toolsShown && toolsSheet != null,
         )
         var size = IslandLayout.size(request, s, screen)
         var placement = IslandLayout.placement(size, s, screen, notch)
@@ -721,6 +739,25 @@ class IslandCoordinator(
     override fun setToolsPage(index: Int) {
         toolsPage = index.coerceIn(0, 1)
         refresh()
+    }
+
+    override fun openSheet(sheet: ControlSheet) {
+        haptic()
+        toolsSheet = sheet
+        g.controls.sheetOpened(sheet)
+        refresh()
+    }
+
+    override fun closeSheet() {
+        toolsSheet = null
+        refresh()
+    }
+
+    override fun control(action: ControlAction) {
+        // Dragging a slider fires many of these; only the discrete switches get a tick.
+        if (action !is ControlAction.SetVolume && action !is ControlAction.SetBrightness) haptic()
+        // True means the action sent the person to another screen (an Android page, the Shizuku app), so the panel folds.
+        if (g.controls.perform(action)) collapse() else refresh()
     }
 
     override fun toggleScreenRecording() {

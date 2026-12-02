@@ -11,6 +11,8 @@ import app.novapill.android.notif.NotificationHub
 import app.novapill.android.overlay.EdgeHud
 import app.novapill.android.overlay.FloatingManager
 import app.novapill.android.record.RecorderHub
+import app.novapill.android.shell.ShizukuShell
+import app.novapill.android.system.SystemControls
 import app.novapill.android.system.SystemFlags
 import app.novapill.android.util.AppInfoCache
 import app.novapill.android.util.BatteryMonitor
@@ -94,6 +96,12 @@ object NovaGraph {
         private set
     lateinit var deviceStatus: DeviceStatusReader
         private set
+
+    /** The optional Shizuku link. Nothing in it runs until the island service starts it. */
+    val shizuku: ShizukuShell by lazy { ShizukuShell(app, diagnostics) }
+
+    /** Reads and changes volume, screen, radios and Do Not Disturb for the control sheets. Reads only while the Quick panel is open. */
+    val controls: SystemControls by lazy { SystemControls(app, shizuku, mainScope, diagnostics) }
 
     private val _serviceStatus = MutableStateFlow(ServiceStatus.STOPPED)
     val serviceStatus: StateFlow<ServiceStatus> = _serviceStatus.asStateFlow()

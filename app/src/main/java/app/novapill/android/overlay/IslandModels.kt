@@ -8,6 +8,9 @@ import app.novapill.android.lyrics.LyricsState
 import app.novapill.android.media.MediaUi
 import app.novapill.android.notif.PeekPayload
 import app.novapill.android.settings.NovaSettings
+import app.novapill.android.system.ControlAction
+import app.novapill.android.system.ControlSheet
+import app.novapill.android.system.ControlState
 import app.novapill.android.util.BatteryInfo
 import app.novapill.android.util.DeviceStatus
 import app.novapill.android.util.RecordMethod
@@ -46,6 +49,10 @@ data class ToolsUi(
     val floatingOpen: Set<FloatingKind> = emptySet(),
     /** The screen recorder is preparing, recording or stopping. */
     val recorderBusy: Boolean = false,
+    /** The control sheet (Volume, Display, Internet, Bluetooth, Focus) that covers the Quick panel, or null. */
+    val sheet: ControlSheet? = null,
+    /** What the system reports for the controls, read from Android and never assumed. */
+    val controls: ControlState = ControlState(),
 ) {
     val flashAvailable: Boolean get() = torch.available
     val flashOn: Boolean get() = torch.on
@@ -152,6 +159,15 @@ interface IslandActions {
     /** Opens the floating tool window of this kind, or closes it when it is already open. */
     fun toggleFloating(kind: FloatingKind)
 
+    /** Opens one of NOVA PILL's own control sheets over the Quick panel. */
+    fun openSheet(sheet: ControlSheet)
+
+    /** Goes back from a control sheet to the Quick panel. */
+    fun closeSheet()
+
+    /** One change to a system control (volume, brightness, Wi-Fi, ...). The result shows up in the control state. */
+    fun control(action: ControlAction)
+
     fun peekTap()
     fun peekAnswer()
     fun peekDecline()
@@ -210,6 +226,9 @@ open class NoopIslandActions : IslandActions {
     override fun recorderDismiss() {}
     override fun toggleCalculator() {}
     override fun toggleFloating(kind: FloatingKind) {}
+    override fun openSheet(sheet: ControlSheet) {}
+    override fun closeSheet() {}
+    override fun control(action: ControlAction) {}
     override fun peekTap() {}
     override fun peekAnswer() {}
     override fun peekDecline() {}

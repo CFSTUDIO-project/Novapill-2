@@ -25,6 +25,8 @@ internal val WHATS_NEW_V3: List<String> = listOf(
     "A slim volume and brightness bar slides out of the screen edge. Drag it to change the level; choose the side and the height.",
     "Floating Notes (Quick panel, More): a draggable, resizable notes window with search, rename, pin, autosave, paste from the clipboard and share.",
     "Floating Browser (Quick panel, More): search or type an address, back and forward, desktop site, downloads, and your recent sites, in a window you can move and resize.",
+    "Your own control sheets in Quick panel, More: Volume (four levels and sound mode), Display (brightness, timeout, dark mode), Internet, Bluetooth and Focus. No Android panels.",
+    "Wi-Fi, mobile data, airplane mode, Bluetooth and dark mode switch directly when Shizuku is running and allowed. Without it, the sheet says so and opens Android's own page.",
     "Real weather art for your city: clouds, sun, rain, heavy rain, snow and storms move in the pill.",
     "Closing the pill is smoother: it no longer jumps sideways.",
 )

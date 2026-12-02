@@ -1,8 +1,15 @@
 package app.novapill.android.overlay.ui
 
 import android.text.format.DateFormat
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.Crossfade
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -40,6 +47,9 @@ import app.novapill.android.overlay.IslandActions
 import app.novapill.android.overlay.IslandUi
 import app.novapill.android.settings.TempUnits
 import app.novapill.android.settings.TileKeys
+import app.novapill.android.system.ControlLogic
+import app.novapill.android.system.ControlSheet
+import app.novapill.android.system.FocusMode
 import app.novapill.android.ui.components.NovaIcon
 import app.novapill.android.ui.components.NovaIconView
 import app.novapill.android.ui.components.pressable
@@ -70,6 +80,35 @@ private val TILE_HEIGHT = 52.dp
 
 @Composable
 internal fun ToolsPanel(ui: IslandUi, accent: Color, actions: IslandActions, topPadDp: Float) {
+    val reduced = ui.reducedMotion
+    // A control sheet slides in over the panel like a page pushed onto a stack, and slides back out on "Back".
+    AnimatedContent(
+        targetState = ui.tools.sheet,
+        modifier = Modifier.fillMaxSize(),
+        transitionSpec = {
+            val opening = targetState != null
+            if (reduced) {
+                fadeIn(tween(80)) togetherWith fadeOut(tween(80))
+            } else if (opening) {
+                (slideInHorizontally(tween(300, easing = FastOutSlowInEasing)) { it / 6 } + fadeIn(tween(220, delayMillis = 50))) togetherWith
+                    (slideOutHorizontally(tween(240, easing = FastOutSlowInEasing)) { -it / 8 } + fadeOut(tween(140)))
+            } else {
+                (slideInHorizontally(tween(300, easing = FastOutSlowInEasing)) { -it / 8 } + fadeIn(tween(220, delayMillis = 50))) togetherWith
+                    (slideOutHorizontally(tween(240, easing = FastOutSlowInEasing)) { it / 6 } + fadeOut(tween(140)))
+            }
+        },
+        label = "quickSheet",
+    ) { sheet ->
+        if (sheet == null) {
+            QuickBody(ui, accent, actions, topPadDp)
+        } else {
+            ControlSheetPanel(ui, sheet, actions, topPadDp)
+        }
+    }
+}
+
+@Composable
+private fun QuickBody(ui: IslandUi, accent: Color, actions: IslandActions, topPadDp: Float) {
     val page = ui.tools.page
     Column(Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
         Spacer(Modifier.height(topPadDp.dp))
@@ -316,11 +355,46 @@ private fun MorePage(ui: IslandUi, actions: IslandActions) {
     val s = ui.settings
     val t = ui.tools
     val tiles = buildList {
+        val c = t.controls
         if (s.tileVisible(TileKeys.INTERNET)) {
-            add(Tile(NovaIcon.WIFI, "Internet", "Internet panel", false, true) { actions.openSystemApp(SystemAppKind.INTERNET) })
+            val wifi = ControlLogic.wifiCaption(c.wifiEnabled, c.wifiBusy, c.wifiConnected, c.wifiSsid)
+            add(
+                Tile(
+                    icon = NovaIcon.WIFI,
+                    label = "Internet",
+                    description = "Internet, Wi-Fi $wifi, mobile data ${ControlLogic.mobileDataCaption(c.mobileData)}",
+                    active = !c.airplane && (c.wifiEnabled || c.mobileData == true),
+                    enabled = true,
+                ) { actions.openSheet(ControlSheet.INTERNET) },
+            )
         }
         if (s.tileVisible(TileKeys.VOLUME)) {
-            add(Tile(NovaIcon.VOLUME, "Volume", "Volume panel", false, true) { actions.openSystemApp(SystemAppKind.VOLUME) })
+            add(Tile(NovaIcon.VOLUME, "Volume", "Volume and sound mode", false, true) { actions.openSheet(ControlSheet.VOLUME) })
+        }
+        if (s.tileVisible(TileKeys.DISPLAY)) {
+            add(Tile(NovaIcon.SUN, "Display", "Brightness, screen timeout and dark mode", false, true) { actions.openSheet(ControlSheet.DISPLAY) })
+        }
+        if (s.tileVisible(TileKeys.BLUETOOTH)) {
+            add(
+                Tile(
+                    icon = NovaIcon.BLUETOOTH,
+                    label = "Bluetooth",
+                    description = "Bluetooth, ${ControlLogic.bluetoothCaption(c.bluetoothEnabled, c.bluetoothBusy)}",
+                    active = c.bluetoothEnabled,
+                    enabled = true,
+                ) { actions.openSheet(ControlSheet.BLUETOOTH) },
+            )
+        }
+        if (s.tileVisible(TileKeys.FOCUS)) {
+            add(
+                Tile(
+                    icon = NovaIcon.MOON,
+                    label = "Focus",
+                    description = "Focus mode, ${c.focus.label}",
+                    active = c.focus != FocusMode.OFF,
+                    enabled = true,
+                ) { actions.openSheet(ControlSheet.FOCUS) },
+            )
         }
         if (s.tileVisible(TileKeys.CAMERA)) {
             add(Tile(NovaIcon.CAMERA, "Camera", "Open camera", false, true) { actions.openSystemApp(SystemAppKind.CAMERA) })
@@ -357,12 +431,6 @@ private fun MorePage(ui: IslandUi, actions: IslandActions) {
             PillText("Every tool on this page is hidden in Settings.", NovaType.Caption, color = NovaColors.Text3, maxLines = 2)
         }
         for (row in tiles.chunked(3)) TileRow(row, columns = 3)
-        PillText(
-            "Internet and Volume open Android's own panels. Apps may not switch them directly.",
-            NovaType.Caption.copy(fontSize = 10.sp, lineHeight = 12.sp),
-            color = NovaColors.Text4,
-            maxLines = 2,
-        )
     }
 }
 

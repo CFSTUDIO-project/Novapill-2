@@ -64,6 +64,17 @@ object ShellCommands {
     /** Radios the `cmd` front end switches. */
     fun airplane(on: Boolean): String = "cmd connectivity airplane-mode ${if (on) "enable" else "disable"}"
 
+    /** For phones whose `cmd connectivity` has no airplane-mode command: the setting, then the broadcast that applies it. */
+    fun airplaneLegacy(on: Boolean): List<String> = listOf(
+        "settings put global airplane_mode_on ${if (on) 1 else 0}",
+        "am broadcast -a android.intent.action.AIRPLANE_MODE --ez state ${if (on) "true" else "false"}",
+    )
+
+    /** Second way to switch Wi-Fi and Bluetooth, for phones where `svc` has no such target. */
+    fun wifiEnabled(on: Boolean): String = "cmd wifi set-wifi-enabled ${if (on) "enabled" else "disabled"}"
+
+    fun bluetoothManager(on: Boolean): String = "cmd bluetooth_manager ${if (on) "enable" else "disable"}"
+
     fun wifiConnect(ssid: String, password: String?, wpa3: Boolean = false): String? {
         if (ssid.isEmpty() || ssid.length > 32 || '\u0000' in ssid) return null
         if (password == null) return "cmd -w wifi connect-network ${quote(ssid)} open"

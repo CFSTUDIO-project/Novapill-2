@@ -13,6 +13,11 @@
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
     <!-- Quick panel status line: is the phone on Wi-Fi, mobile data or offline. Never changes the connection. -->
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <!-- Control sheets: read whether Wi-Fi is on and which network it joined. Reading only. -->
+    <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
+    <!-- Control sheets: read the Bluetooth state, and list paired devices (Android 12 calls this Nearby devices; the user or Shizuku grants it). -->
+    <uses-permission android:name="android.permission.BLUETOOTH" android:maxSdkVersion="30" />
+    <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
     <!-- Android 13+: show the service notification and the timer-finished notification. -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <!-- Optional "auto start after reboot". -->

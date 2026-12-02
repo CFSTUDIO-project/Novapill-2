@@ -268,7 +268,7 @@ internal fun AboutPage(nav: SettingsNav) {
         SectionLabel("Credits")
         Fact("Open-Meteo", "Weather data by Open-Meteo.com, licensed CC BY 4.0. Used only when you open the weather in the tools card.")
         Fact("LRCLIB", "Optional lyrics lookup at lrclib.net, only if you switch it on in Music. Check their terms before relying on it.")
-        Fact("Shizuku", "Optional. NOVA PILL only detects whether Shizuku is installed and running. No feature needs it.")
+        Fact("Shizuku", "Optional. Once you allow NOVA PILL in Shizuku, the control sheets run a few system commands to switch Wi-Fi, mobile data, Bluetooth and dark mode. They run on your phone only, and only when you tap a switch.")
         Fact("Built with", "Kotlin, Jetpack Compose (without Material), DataStore, OkHttp and the Shizuku API.")
     }
 }
