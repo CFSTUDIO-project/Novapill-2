@@ -16,6 +16,8 @@ import app.novapill.android.system.FreeformEngine
 import app.novapill.android.system.GameBoostEngine
 import app.novapill.android.system.GameMonitor
 import app.novapill.android.system.GameSession
+import app.novapill.android.system.JunkCleaner
+import app.novapill.android.system.JunkScanner
 import app.novapill.android.system.SystemControls
 import app.novapill.android.system.SystemFlags
 import app.novapill.android.util.AppInfoCache
@@ -120,6 +122,12 @@ object NovaGraph {
     val gameSession: GameSession by lazy {
         GameSession(app, settings, foreground, floating, gameMonitor, gameBoost, shizuku, mainScope, diagnostics)
     }
+
+    /** Reads cache sizes and junk files. Never changes anything. */
+    val junkScanner: JunkScanner by lazy { JunkScanner(app, appInfo, diagnostics) }
+
+    /** The cleaner: looks for junk and clears it, for the Cleaner page and the Quick panel tile. */
+    val junk: JunkCleaner by lazy { JunkCleaner(app, shizuku, junkScanner, appScope, diagnostics) }
 
     private val _serviceStatus = MutableStateFlow(ServiceStatus.STOPPED)
     val serviceStatus: StateFlow<ServiceStatus> = _serviceStatus.asStateFlow()

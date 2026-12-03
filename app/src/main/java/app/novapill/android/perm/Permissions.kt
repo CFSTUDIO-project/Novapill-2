@@ -8,6 +8,7 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
+import android.os.Environment
 import android.os.PowerManager
 import android.os.Process
 import android.provider.Settings
@@ -112,6 +113,21 @@ object Permissions {
         Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:${c.packageName}"))
 
     fun usageAccessIntent(): Intent = Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS)
+
+    /** Android 11+: access to every file in shared storage. Only the cleaner uses it, and only after the person grants it in Android. */
+    fun allFilesAccess(): Boolean = Build.VERSION.SDK_INT >= 30 && Environment.isExternalStorageManager()
+
+    /** This app's own all-files page in Android settings. Older Android has no such page, so it opens the app's details. */
+    fun allFilesAccessIntent(c: Context): Intent =
+        if (Build.VERSION.SDK_INT >= 30) {
+            Intent(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION, Uri.parse("package:${c.packageName}"))
+        } else {
+            appDetailsIntent(c)
+        }
+
+    /** The list of every app with all-files access, for phones that cannot open this app's own page directly. */
+    fun allFilesAccessListIntent(c: Context): Intent =
+        if (Build.VERSION.SDK_INT >= 30) Intent(Settings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION) else appDetailsIntent(c)
 
     /** Opens the list of battery optimisation exemptions; the user decides, nothing is requested silently. */
     fun batterySettingsIntent(): Intent = Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)

@@ -817,6 +817,19 @@ class IslandCoordinator(
         if (!wasOpen) collapse() else refresh()
     }
 
+    override fun quickClean() {
+        haptic()
+        if (g.junk.cleaning) {
+            showNotice("Already cleaning")
+            return
+        }
+        showNotice("Clearing app caches")
+        scope.launch {
+            val report = g.junk.quickCache()
+            showNotice(report.headline())
+        }
+    }
+
     override fun openSystemApp(kind: SystemAppKind) {
         if (SystemApps.open(context, kind)) collapse() else showNotice("No app found for this action")
     }

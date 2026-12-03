@@ -61,9 +61,10 @@ object TileKeys {
     const val FOCUS = "focus"
     const val APPS = "apps"
     const val GAME = "game"
+    const val CLEANER = "cleaner"
     val ALL: Set<String> = setOf(
         FLASH, STOPWATCH, RECORD, ALARMS, CALENDAR, PHONE, INTERNET, VOLUME, CAMERA, CALCULATOR, SETTINGS, MANUAL_TIMER, NOTES, BROWSER,
-        DISPLAY, BLUETOOTH, FOCUS, APPS, GAME,
+        DISPLAY, BLUETOOTH, FOCUS, APPS, GAME, CLEANER,
     )
 }
 

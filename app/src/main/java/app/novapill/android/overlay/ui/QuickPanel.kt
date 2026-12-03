@@ -414,6 +414,9 @@ private fun MorePage(ui: IslandUi, actions: IslandActions) {
         if (s.tileVisible(TileKeys.GAME)) {
             add(Tile(NovaIcon.GAMEPAD, "Game", "Game HUD with real FPS", FloatingKind.GAME_HUD in t.floatingOpen, true) { actions.toggleFloating(FloatingKind.GAME_HUD) })
         }
+        if (s.tileVisible(TileKeys.CLEANER)) {
+            add(Tile(NovaIcon.TRASH, "Clean", "Clear app caches", false, true) { actions.quickClean() })
+        }
         if (s.tileVisible(TileKeys.SETTINGS)) {
             add(Tile(NovaIcon.SLIDERS, "Settings", "Android settings", false, true) { actions.openSystemApp(SystemAppKind.SETTINGS) })
         }

@@ -24,6 +24,7 @@ enum class SettingsSection(val title: String, val summary: String) {
     RECORD("Record indicator", "Android's signal and manual timer"),
     FLOATING("Floating windows", "Calculator and app windows"),
     GAME("Game Boost", "Real frame rate, meters, auto boost"),
+    CLEANER("Cleaner", "Find junk files and app caches, then clear them"),
     LANDSCAPE("Landscape", "Position and size when rotated"),
     UTILITIES("Utilities", "Clock, timer, weather, shortcuts"),
     PRIVACY("Privacy & Permissions", "What is read, what is stored"),

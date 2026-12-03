@@ -159,6 +159,9 @@ interface IslandActions {
     /** Opens the floating tool window of this kind, or closes it when it is already open. */
     fun toggleFloating(kind: FloatingKind)
 
+    /** Clears the caches of other apps (Shizuku) and says on the pill how much space that freed. */
+    fun quickClean()
+
     /** Opens one of NOVA PILL's own control sheets over the Quick panel. */
     fun openSheet(sheet: ControlSheet)
 
@@ -226,6 +229,7 @@ open class NoopIslandActions : IslandActions {
     override fun recorderDismiss() {}
     override fun toggleCalculator() {}
     override fun toggleFloating(kind: FloatingKind) {}
+    override fun quickClean() {}
     override fun openSheet(sheet: ControlSheet) {}
     override fun closeSheet() {}
     override fun control(action: ControlAction) {}

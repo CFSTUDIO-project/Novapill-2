@@ -92,6 +92,8 @@ internal fun QuickPage(nav: SettingsNav) {
         Hairline()
         TileSwitch("Game", TileKeys.GAME, s, "A small card with the real frame rate, CPU, GPU and temperature. Needs Floating windows to be on.")
         Hairline()
+        TileSwitch("Clean", TileKeys.CLEANER, s, "Clears the caches of your apps in one tap and shows what it freed. Needs Shizuku.")
+        Hairline()
         TileSwitch("Camera", TileKeys.CAMERA, s)
         Hairline()
         TileSwitch("Calculator", TileKeys.CALCULATOR, s, "The floating calculator. Needs Floating windows to be on.")
