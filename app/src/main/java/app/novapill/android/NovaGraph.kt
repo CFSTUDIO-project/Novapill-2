@@ -19,6 +19,7 @@ import app.novapill.android.system.GameSession
 import app.novapill.android.system.JunkCleaner
 import app.novapill.android.system.JunkScanner
 import app.novapill.android.system.SystemControls
+import app.novapill.android.system.SystemEvents
 import app.novapill.android.system.SystemFlags
 import app.novapill.android.system.UpdateEngine
 import app.novapill.android.util.AppInfoCache
@@ -129,6 +130,9 @@ object NovaGraph {
 
     /** The cleaner: looks for junk and clears it, for the Cleaner page and the Quick panel tile. */
     val junk: JunkCleaner by lazy { JunkCleaner(app, shizuku, junkScanner, appScope, diagnostics) }
+
+    /** Announces charging, battery, sound-mode and Do Not Disturb changes through the pill while the island runs. */
+    val systemEvents: SystemEvents by lazy { SystemEvents(app, notifications, diagnostics) }
 
     /** Looks for a newer release on GitHub, downloads it and hands it to Android's installer. Only talks to github.com. */
     val updates: UpdateEngine by lazy { UpdateEngine(app, http, appScope, diagnostics) }

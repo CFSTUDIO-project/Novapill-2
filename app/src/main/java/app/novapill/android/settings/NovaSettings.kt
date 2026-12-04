@@ -1,5 +1,6 @@
 package app.novapill.android.settings
 
+import app.novapill.android.core.SystemPeekGroup
 import app.novapill.android.util.MiniJson
 import app.novapill.android.util.asJsonList
 import app.novapill.android.util.asJsonMap
@@ -216,8 +217,15 @@ data class NovaSettings(
     // L. V3: updates
     val autoCheckUpdates: Boolean = true,
     val includePreReleases: Boolean = false,
+
+    // M. V3: what the phone itself announces (charging, low battery, sound mode, Do Not Disturb)
+    val systemPeeks: Boolean = true,
+    /** Keys of [app.novapill.android.core.SystemPeekGroup]s that are switched off. */
+    val hiddenSystemPeeks: Set<String> = emptySet(),
 ) {
     fun tileVisible(key: String): Boolean = key !in hiddenTiles
+
+    fun systemPeekOn(group: SystemPeekGroup): Boolean = systemPeeks && group.key !in hiddenSystemPeeks
 
     /** The notch look is used when chosen, and automatically in landscape unless the user turned that off. */
     fun notchActive(landscape: Boolean): Boolean = islandStyle == IslandStyle.NOTCH || (landscape && notchInLandscape)
@@ -369,6 +377,8 @@ object NovaSettingsCodec {
 
         m["autoCheckUpdates"] = s.autoCheckUpdates
         m["includePreReleases"] = s.includePreReleases
+        m["systemPeeks"] = s.systemPeeks
+        m["hiddenSystemPeeks"] = s.hiddenSystemPeeks.sorted()
         return MiniJson.stringify(m)
     }
 
@@ -552,6 +562,8 @@ object NovaSettingsCodec {
 
             autoCheckUpdates = bool("autoCheckUpdates", d.autoCheckUpdates),
             includePreReleases = bool("includePreReleases", d.includePreReleases),
+            systemPeeks = bool("systemPeeks", d.systemPeeks),
+            hiddenSystemPeeks = strSet("hiddenSystemPeeks").filter { SystemPeekGroup.fromKey(it) != null }.toSet(),
         )
     }
 

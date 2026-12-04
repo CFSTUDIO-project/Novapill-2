@@ -411,6 +411,11 @@ internal fun rememberBlink(active: Boolean, low: Float = 0.35f, periodMs: Int = 
 @Composable
 internal fun PeekPanel(peek: PeekPayload?, actions: IslandActions) {
     if (peek == null) return
+    val system = peek.system
+    if (system != null) {
+        SystemPeekRow(peek, system)
+        return
+    }
     // App name, who wrote it, and a one-line preview. Privacy filtering already happened before this point.
     val primary = peek.sender.ifBlank { peek.summary }.ifBlank { "New notification" }
     Row(

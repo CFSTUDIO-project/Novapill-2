@@ -17,6 +17,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.novapill.android.NovaGraph
+import app.novapill.android.core.SystemPeekGroup
 import app.novapill.android.notif.NotificationFilter
 import app.novapill.android.perm.Permissions
 import app.novapill.android.settings.LyricsHighlight
@@ -101,6 +102,29 @@ internal fun NotificationsPage(nav: SettingsNav) {
             { v -> save { it.copy(peekReply = v) } },
             "Shows a Reply button only when the app itself offers a text reply, as chat apps usually do. The reply is sent through that app. NOVA PILL keeps nothing.",
         )
+
+        SectionLabel("Phone events")
+        SwitchRow(
+            "Show phone events",
+            s.systemPeeks,
+            { v -> save { it.copy(systemPeeks = v) } },
+            "The pill also announces what the phone itself does. No app notification is involved and nothing is read from other apps.",
+        )
+        Collapsible(s.systemPeeks) {
+            SystemPeekGroup.entries.forEach { group ->
+                Hairline()
+                SwitchRow(
+                    title = group.title,
+                    checked = group.key !in s.hiddenSystemPeeks,
+                    onChange = { on ->
+                        save { cur ->
+                            cur.copy(hiddenSystemPeeks = if (on) cur.hiddenSystemPeeks - group.key else cur.hiddenSystemPeeks + group.key)
+                        }
+                    },
+                    subtitle = group.hint,
+                )
+            }
+        }
 
         SectionLabel("Which apps")
         SegmentedRow(

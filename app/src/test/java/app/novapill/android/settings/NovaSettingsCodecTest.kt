@@ -1,6 +1,8 @@
 package app.novapill.android.settings
 
+import app.novapill.android.core.SystemPeekGroup
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -237,5 +239,33 @@ class NovaSettingsCodecTest {
         assertEquals(true, old.autoCheckUpdates)
         assertEquals(false, old.includePreReleases)
         assertEquals(true, old.gameFocus)
+    }
+
+    @Test
+    fun systemPeekSettingsRoundTripAndAreOnByDefault() {
+        val defaults = NovaSettings()
+        assertEquals(true, defaults.systemPeeks)
+        assertEquals(emptySet<String>(), defaults.hiddenSystemPeeks)
+        for (g in SystemPeekGroup.entries) assertTrue(defaults.systemPeekOn(g))
+
+        val custom = NovaSettings(hiddenSystemPeeks = setOf("ringer", "focus"))
+        assertEquals(custom, NovaSettingsCodec.decode(NovaSettingsCodec.encode(custom)))
+        assertFalse(custom.systemPeekOn(SystemPeekGroup.RINGER))
+        assertFalse(custom.systemPeekOn(SystemPeekGroup.FOCUS))
+        assertTrue(custom.systemPeekOn(SystemPeekGroup.CHARGING))
+
+        // The master switch wins over the groups.
+        val off = NovaSettings(systemPeeks = false)
+        for (g in SystemPeekGroup.entries) assertFalse(off.systemPeekOn(g))
+        assertEquals(off, NovaSettingsCodec.decode(NovaSettingsCodec.encode(off)))
+    }
+
+    @Test
+    fun unknownSystemPeekGroupsAreDroppedAndOldFilesKeepEverythingOn() {
+        val decoded = NovaSettingsCodec.decode("""{"hiddenSystemPeeks":["ringer","made_up",7]}""")
+        assertEquals(setOf("ringer"), decoded.hiddenSystemPeeks)
+        val old = NovaSettingsCodec.decode("""{"schema":3,"gameFocus":true}""")
+        assertEquals(true, old.systemPeeks)
+        assertEquals(emptySet<String>(), old.hiddenSystemPeeks)
     }
 }

@@ -11,6 +11,8 @@ import app.novapill.android.NovaGraph
 import app.novapill.android.core.PeekEntry
 import app.novapill.android.core.PeekQueue
 import app.novapill.android.core.PeekTimer
+import app.novapill.android.core.SystemPeekEvent
+import app.novapill.android.core.SystemPeekText
 import app.novapill.android.data.SettingsRepository
 import app.novapill.android.settings.PreviewPrivacy
 import app.novapill.android.settings.QueueBehavior
@@ -43,6 +45,8 @@ data class PeekPayload(
     val body: String? = null,
     /** The notification offers a free-text reply and the user has not switched quick reply off. */
     val canReply: Boolean = false,
+    /** Set when the phone itself raised this peek (charging, low battery, sound mode, Do Not Disturb), not an app. */
+    val system: SystemPeekEvent? = null,
 )
 
 /**
@@ -77,6 +81,37 @@ class NotificationHub(
         dedup.clear()
         ReplyRegistry.clear()
         _current.value = null
+    }
+
+    /**
+     * Something the phone itself wants to say. It goes through the same queue and timing as a notification, but it
+     * is not an app's notification: no app name, no message text, nothing from another app is involved.
+     * [open] is the Android settings page a tap should open, or null to just dismiss it.
+     */
+    fun offerSystem(event: SystemPeekEvent, open: PendingIntent?) {
+        val t = timer ?: return
+        if (!system.screenOn.value) return
+        val s = settings.settings.value
+        if (!s.systemPeekOn(event.kind.group)) return
+        val title = SystemPeekText.title(event)
+        val payload = PeekPayload(
+            key = event.key,
+            packageName = context.packageName,
+            appLabel = "NOVA PILL",
+            summary = title,
+            isCall = false,
+            contentIntent = open,
+            answer = null,
+            decline = null,
+            actions = emptyList(),
+            sender = title,
+            body = SystemPeekText.detail(event),
+            system = event,
+        )
+        t.offer(
+            PeekEntry(event.key, high = event.kind.urgent, sticky = false, payload = payload),
+            latestOnly = s.queueBehavior == QueueBehavior.LATEST_ONLY,
+        )
     }
 
     /** Drops anything queued or visible (used by "clear cached previews"). */
