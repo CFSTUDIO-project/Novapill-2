@@ -129,6 +129,17 @@ object Permissions {
     fun allFilesAccessListIntent(c: Context): Intent =
         if (Build.VERSION.SDK_INT >= 30) Intent(Settings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION) else appDetailsIntent(c)
 
+    /** Android asks once per app before it lets that app install other packages, updates included. */
+    fun canInstallApps(c: Context): Boolean = try {
+        c.packageManager.canRequestPackageInstalls()
+    } catch (_: Exception) {
+        false
+    }
+
+    /** This app's own "Install unknown apps" page in Android settings. */
+    fun installAppsIntent(c: Context): Intent =
+        Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:${c.packageName}"))
+
     /** Opens the list of battery optimisation exemptions; the user decides, nothing is requested silently. */
     fun batterySettingsIntent(): Intent = Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)
 

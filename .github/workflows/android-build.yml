@@ -63,7 +63,7 @@ jobs:
             echo "\`$(basename "$APK")\`, $(du -h "$APK" | cut -f1)"
             echo ""
             echo "Download it from the **Artifacts** section at the bottom of this run's page."
-            echo "It is a debug build signed with the default debug key. There is no release keystore in this repository."
+            echo "It is a debug build signed with the shared debug key stored in this repository, so each build installs over the one before it. That key is public; it does not prove who built the file."
           } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Unit tests

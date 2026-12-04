@@ -114,7 +114,7 @@ internal fun PrivacyPage(nav: SettingsNav) {
         )
         Fact(
             "Network",
-            "Open-Meteo for weather, and LRCLIB for lyrics only if you switched it on. No accounts, no ads, no analytics.",
+            "Open-Meteo for weather, LRCLIB for lyrics only if you switched it on, and github.com to look for a new version (switch it off in Updates). Downloading an update comes from GitHub's file servers. No accounts, no ads, no analytics.",
         )
 
         SectionLabel("Clear stored data")

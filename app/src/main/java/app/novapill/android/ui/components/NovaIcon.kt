@@ -57,6 +57,7 @@ enum class NovaIcon(vararg val parts: IconPart) {
     EYE_OFF(IconPart("M3.6 12S6.8 6 12 6s8.4 6 8.4 6-3.2 6-8.4 6S3.6 12 3.6 12z", false), IconPart("M12 14.6a2.6 2.6 0 1 0 0-5.2 2.6 2.6 0 0 0 0 5.2zM4.6 4.6l14.8 14.8", false)),
     NOTE(IconPart("M6 3.8h9l3.4 3.4v12.4a1.6 1.6 0 0 1-1.6 1.6H6a1.6 1.6 0 0 1-1.6-1.6V5.4A1.6 1.6 0 0 1 6 3.8z", false), IconPart("M8 11h8M8 14.6h8M8 18h5", false)),
     UPLOAD(IconPart("M12 16V4.6M7 9.4l5-5 5 5M5 19.6h14", false)),
+    DOWNLOAD(IconPart("M12 4.6V16M7 11.2l5 5 5-5M5 19.6h14", false)),
     TRASH(IconPart("M5 7h14M9.6 7V4.8h4.8V7M7 7l.8 12.4h8.4L17 7", false)),
     COPY(IconPart("M9 9h9.4a1.6 1.6 0 0 1 1.6 1.6v8.8a1.6 1.6 0 0 1-1.6 1.6H9a1.6 1.6 0 0 1-1.6-1.6v-8.8A1.6 1.6 0 0 1 9 9z", false), IconPart("M15.6 9V5.6A1.6 1.6 0 0 0 14 4H5.6A1.6 1.6 0 0 0 4 5.6V14a1.6 1.6 0 0 0 1.6 1.6H7.4", false)),
     WIFI(IconPart("M2.8 9.2a13 13 0 0 1 18.4 0M5.9 12.5a8.6 8.6 0 0 1 12.2 0M9 15.7a4.2 4.2 0 0 1 6 0", false), IconPart("M12 19.2h.1", false)),

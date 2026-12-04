@@ -186,7 +186,7 @@ The system's screen-capture consent is separate and is asked each time you recor
 1. Create a repository and push this project to it.
 2. Open the **Actions** tab and the workflow **Android build**. It sets up JDK 17, the Android SDK and Gradle, runs `./gradlew --no-daemon --stacktrace :app:assembleDebug`, and uploads the debug APK as the artifact **`nova-pill-debug-apk`**. If a run did not start by itself after the push, start it from the Actions tab.
 3. The workflow then runs the unit tests (`:app:testDebugUnitTest`) and Android Lint, and uploads both reports as artifacts (`unit-test-report`, `lint-report`).
-4. Download the artifact from the run page. No keystore or secret is needed or stored in this repository; the APK is debug-signed.
+4. Download the artifact from the run page. The APK is debug-signed with one shared debug key kept in the repository (`app/debug.keystore`), so every build installs over the previous one. The key is public and proves nothing about who built the file; no secret is needed or stored.
 
 Last verified: run #3 on commit `bda8a5a` (2026-11-27). The APK was built, the unit tests passed and the lint report was produced. Runs #1 and #2 failed; those failures led to the two build fixes listed in the [changelog](CHANGELOG.md).
 

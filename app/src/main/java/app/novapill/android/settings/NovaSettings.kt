@@ -212,6 +212,10 @@ data class NovaSettings(
     val gameHighRefresh: Boolean = true,
     val gameClearRam: Boolean = true,
     val gameFocus: Boolean = false,
+
+    // L. V3: updates
+    val autoCheckUpdates: Boolean = true,
+    val includePreReleases: Boolean = false,
 ) {
     fun tileVisible(key: String): Boolean = key !in hiddenTiles
 
@@ -362,6 +366,9 @@ object NovaSettingsCodec {
         m["gameHighRefresh"] = s.gameHighRefresh
         m["gameClearRam"] = s.gameClearRam
         m["gameFocus"] = s.gameFocus
+
+        m["autoCheckUpdates"] = s.autoCheckUpdates
+        m["includePreReleases"] = s.includePreReleases
         return MiniJson.stringify(m)
     }
 
@@ -542,6 +549,9 @@ object NovaSettingsCodec {
             gameHighRefresh = bool("gameHighRefresh", d.gameHighRefresh),
             gameClearRam = bool("gameClearRam", d.gameClearRam),
             gameFocus = bool("gameFocus", d.gameFocus),
+
+            autoCheckUpdates = bool("autoCheckUpdates", d.autoCheckUpdates),
+            includePreReleases = bool("includePreReleases", d.includePreReleases),
         )
     }
 

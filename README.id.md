@@ -103,7 +103,7 @@ General, Appearance, Behavior, Notifications, Music, **Quick panel**, **Screen r
 1. Buat repositori dan push proyek ini.
 2. Buka tab **Actions**, workflow **Android build**: JDK 17, Android SDK, Gradle, lalu `./gradlew --no-daemon --stacktrace :app:assembleDebug` dan mengunggah artifact **`nova-pill-debug-apk`**. Bila run tidak mulai sendiri setelah push, jalankan dari tab Actions.
 3. Langkah berikutnya menjalankan unit test (`:app:testDebugUnitTest`).
-4. Unduh artifact dari halaman run. Tidak ada keystore atau secret di repositori; APK ditandatangani debug.
+4. Unduh artifact dari halaman run. APK ditandatangani dengan satu kunci debug bersama yang disimpan di repositori (`app/debug.keystore`), jadi setiap build bisa dipasang menimpa build sebelumnya. Kunci itu publik dan tidak membuktikan siapa pembuat file; tidak ada secret yang dibutuhkan atau disimpan.
 
 Terakhir diverifikasi: run #3 pada commit `bda8a5a` (2026-11-27). APK jadi, unit test lulus, dan laporan lint terunggah. Run #1 dan #2 gagal; kegagalan itu menjadi alasan dua perbaikan build yang tercatat di [changelog](CHANGELOG.md).
 

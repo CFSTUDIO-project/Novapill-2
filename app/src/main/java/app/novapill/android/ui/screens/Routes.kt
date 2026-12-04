@@ -27,6 +27,7 @@ enum class SettingsSection(val title: String, val summary: String) {
     CLEANER("Cleaner", "Find junk files and app caches, then clear them"),
     LANDSCAPE("Landscape", "Position and size when rotated"),
     UTILITIES("Utilities", "Clock, timer, weather, shortcuts"),
+    UPDATES("Updates", "Check for a new version, read what changed, install it"),
     PRIVACY("Privacy & Permissions", "What is read, what is stored"),
     ABOUT("About & Debug", "Versions, state, diagnostics"),
 }

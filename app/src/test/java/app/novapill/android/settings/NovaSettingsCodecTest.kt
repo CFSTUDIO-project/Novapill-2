@@ -224,4 +224,18 @@ class NovaSettingsCodecTest {
         assertEquals(false, NovaSettings().gameFocus)
         assertTrue(TileKeys.GAME in TileKeys.ALL)
     }
+
+    @Test
+    fun updateSettingsRoundTripAndDefaultToCheckingWithoutPreReleases() {
+        val defaults = NovaSettings()
+        assertEquals(true, defaults.autoCheckUpdates)
+        assertEquals(false, defaults.includePreReleases)
+        val custom = NovaSettings(autoCheckUpdates = false, includePreReleases = true)
+        assertEquals(custom, NovaSettingsCodec.decode(NovaSettingsCodec.encode(custom)))
+        // A file written before the update page existed keeps the defaults.
+        val old = NovaSettingsCodec.decode("""{"schema":3,"gameFocus":true}""")
+        assertEquals(true, old.autoCheckUpdates)
+        assertEquals(false, old.includePreReleases)
+        assertEquals(true, old.gameFocus)
+    }
 }

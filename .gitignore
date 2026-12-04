@@ -12,4 +12,6 @@ build/
 *.keystore
 *.jks
 keystore.properties
+# The shared public debug key (see app/build.gradle.kts). Every other key stays out of the repository.
+!/app/debug.keystore
 build.log

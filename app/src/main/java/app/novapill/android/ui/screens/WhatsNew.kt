@@ -30,6 +30,7 @@ internal val WHATS_NEW_V3: List<String> = listOf(
     "Apps window (Quick panel, More): start your apps in real floating windows, then move them to the left half, right half or large. Needs Shizuku.",
     "Game Boost: live meters for frame rate, CPU, GPU, memory and temperature, a small HUD over your game, and a boost that sets Game Mode and the refresh rate, then puts everything back. Frame rate, CPU and GPU need Shizuku.",
     "Cleaner (Settings): finds app caches, temporary files, logs, old thumbnails and installers with real sizes, then clears only what you switch on. A Clean tile in the Quick panel clears app caches in one tap. Clearing app caches needs Shizuku, and the file search needs All files access.",
+    "Updates (Settings): looks at this app's GitHub releases, shows what changed, downloads the file, verifies it and hands it to Android to install. The button is grey when you are up to date, and a banner appears when there is something new. After an update the island starts again by itself if it was on. Preview shows every screen with sample data.",
     "Real weather art for your city: clouds, sun, rain, heavy rain, snow and storms move in the pill.",
     "Closing the pill is smoother: it no longer jumps sideways.",
 )

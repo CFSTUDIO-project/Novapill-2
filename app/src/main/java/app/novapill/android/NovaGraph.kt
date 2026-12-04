@@ -20,6 +20,7 @@ import app.novapill.android.system.JunkCleaner
 import app.novapill.android.system.JunkScanner
 import app.novapill.android.system.SystemControls
 import app.novapill.android.system.SystemFlags
+import app.novapill.android.system.UpdateEngine
 import app.novapill.android.util.AppInfoCache
 import app.novapill.android.util.BatteryMonitor
 import app.novapill.android.util.CrashLog
@@ -128,6 +129,9 @@ object NovaGraph {
 
     /** The cleaner: looks for junk and clears it, for the Cleaner page and the Quick panel tile. */
     val junk: JunkCleaner by lazy { JunkCleaner(app, shizuku, junkScanner, appScope, diagnostics) }
+
+    /** Looks for a newer release on GitHub, downloads it and hands it to Android's installer. Only talks to github.com. */
+    val updates: UpdateEngine by lazy { UpdateEngine(app, http, appScope, diagnostics) }
 
     private val _serviceStatus = MutableStateFlow(ServiceStatus.STOPPED)
     val serviceStatus: StateFlow<ServiceStatus> = _serviceStatus.asStateFlow()

@@ -43,6 +43,10 @@
         android:name="android.permission.MANAGE_EXTERNAL_STORAGE"
         tools:ignore="ScopedStorage" />
 
+    <!-- Optional: lets the Updates page hand a downloaded NOVA PILL release to Android's installer. Nothing is installed
+         without the person allowing it in Android and confirming in the installer's own dialog. -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+
     <uses-feature android:name="android.hardware.camera.flash" android:required="false" />
     <uses-feature android:name="android.hardware.microphone" android:required="false" />
     <uses-feature android:name="android.hardware.location" android:required="false" />
@@ -145,11 +149,17 @@
             android:exported="false">
             <intent-filter>
                 <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
             </intent-filter>
         </receiver>
 
         <receiver
             android:name=".service.TimerReceiver"
+            android:exported="false" />
+
+        <!-- Receives Android's answer when the Updates page has handed a downloaded release to the installer. -->
+        <receiver
+            android:name=".system.InstallResultReceiver"
             android:exported="false" />
 
         <!-- Shizuku status only (optional integration; no feature depends on it). -->

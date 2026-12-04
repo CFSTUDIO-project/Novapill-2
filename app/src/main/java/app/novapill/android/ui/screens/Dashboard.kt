@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
@@ -50,6 +51,7 @@ import app.novapill.android.ui.components.StatusBadge
 import app.novapill.android.ui.theme.NovaColors
 import app.novapill.android.ui.theme.NovaType
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
 
 @Composable
@@ -58,6 +60,7 @@ fun DashboardScreen(
     onOpenSettings: () -> Unit,
     onOpenPermissions: () -> Unit,
     onOpenMusicSettings: () -> Unit,
+    onOpenUpdates: () -> Unit,
 ) {
     val context = LocalContext.current
     val settings by NovaGraph.settings.settings.collectAsState()
@@ -69,6 +72,12 @@ fun DashboardScreen(
     val model = remember { PreviewModel(context.applicationContext) }
     val counts by produceState(initialValue = 0 to 0, resumeTick) {
         value = withContext(Dispatchers.IO) { NovaGraph.lyrics.importedCount() to NovaGraph.lyrics.cachedCount() }
+    }
+
+    // Looks for a new version when the app opens, if the person allows it and the last look is old enough.
+    LaunchedEffect(Unit) {
+        NovaGraph.settings.loaded.first { it }
+        NovaGraph.updates.autoCheckIfDue(NovaGraph.settings.settings.value)
     }
 
     Column(
@@ -83,6 +92,8 @@ fun DashboardScreen(
             NText("NOVA PILL", Modifier.weight(1f), NovaType.Label)
             IconAction(NovaIcon.SLIDERS, "Settings", onOpenSettings)
         }
+
+        UpdateBanner(onOpenUpdates)
 
         // --- Hero -------------------------------------------------------------------------------
         Column(Modifier.padding(horizontal = 24.dp).padding(top = 12.dp)) {

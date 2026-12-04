@@ -18,12 +18,25 @@ android {
         versionName = "3.0.0"
     }
 
+    signingConfigs {
+        // Every build is signed with the same debug key, kept in this repository, so a new build installs over the
+        // one before it and keeps the app's data. Android requires the same key for an update.
+        // It is a public key with the usual debug passwords: it does not prove who built a file. To publish the
+        // app for other people, sign a release build with a key of your own and keep that key out of the repository.
+        getByName("debug") {
+            storeFile = file("debug.keystore")
+            storePassword = "android"
+            keyAlias = "androiddebugkey"
+            keyPassword = "android"
+        }
+    }
+
     buildTypes {
         debug {
             isMinifyEnabled = false
         }
         release {
-            // No signing config on purpose: no keystore or secret lives in this repository.
+            // Left unsigned on purpose: a release key is a secret and does not belong in this repository.
             isMinifyEnabled = false
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
         }

@@ -10,19 +10,24 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 
 /**
- * Optional "start after reboot". It only restarts an island the user had running, only when the
- * user turned this option on, and only when the overlay permission is still granted. Some phone makers
- * block boot-time starts; in that case nothing happens and the user simply taps START.
+ * Brings the island back in two cases, and only when the overlay permission is still granted:
+ *  - after a reboot, when the user turned "start after reboot" on and had the island running;
+ *  - after this app was updated, when the island was running. Android stops an app to replace it, so without this
+ *    the island would stay gone until the person opened the app again.
+ * Some phone makers block these starts; in that case nothing happens and the user simply taps START.
  */
 class BootReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent?) {
-        if (intent?.action != Intent.ACTION_BOOT_COMPLETED) return
+        val afterBoot = intent?.action == Intent.ACTION_BOOT_COMPLETED
+        val afterUpdate = intent?.action == Intent.ACTION_MY_PACKAGE_REPLACED
+        if (!afterBoot && !afterUpdate) return
         val pending = goAsync()
         NovaGraph.appScope.launch {
             try {
                 withTimeoutOrNull(4_000L) { NovaGraph.settings.loaded.first { it } }
                 val s = NovaGraph.settings.settings.value
-                if (s.autoStartOnBoot && s.islandEnabled && Permissions.canDrawOverlays(context)) {
+                val wanted = s.islandEnabled && (afterUpdate || s.autoStartOnBoot)
+                if (wanted && Permissions.canDrawOverlays(context)) {
                     IslandService.start(context)
                 }
             } catch (e: Exception) {
