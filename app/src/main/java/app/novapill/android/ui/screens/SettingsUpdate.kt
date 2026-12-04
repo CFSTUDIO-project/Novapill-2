@@ -261,15 +261,21 @@ internal fun UpdatePage(nav: SettingsNav) {
             animationSpec = tween(500),
             label = "update-spark",
         )
+        // A plain alpha instead of AnimatedVisibility: inside this Box the Column's AnimatedVisibility would be picked.
+        val sparkAlpha by animateFloatAsState(
+            targetValue = if (sparkly) 1f else 0f,
+            animationSpec = tween(if (sparkly) 700 else 300),
+            label = "update-spark-alpha",
+        )
         Box(Modifier.fillMaxWidth()) {
             DotGrid(Modifier.matchParentSize(), focusX = 0.5f, focusY = 0.4f)
-            AnimatedVisibility(
-                visible = sparkly,
-                modifier = Modifier.matchParentSize(),
-                enter = fadeIn(tween(700)),
-                exit = fadeOut(tween(300)),
-            ) {
-                Sparkles(Modifier.fillMaxSize(), color = sparkTint, count = 6, seed = 11)
+            if (sparkAlpha > 0.01f) {
+                Sparkles(
+                    Modifier.matchParentSize().graphicsLayer { alpha = sparkAlpha },
+                    color = sparkTint,
+                    count = 6,
+                    seed = 11,
+                )
             }
             AnimatedContent(
                 targetState = state,
