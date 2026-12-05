@@ -25,6 +25,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
@@ -60,6 +61,7 @@ import androidx.compose.ui.unit.sp
 import app.novapill.android.core.CardKind
 import app.novapill.android.core.MediaPlayState
 import app.novapill.android.core.TimeFormat
+import app.novapill.android.lyrics.KaraokeFill
 import app.novapill.android.lyrics.LyricLine
 import app.novapill.android.lyrics.LyricsSource
 import app.novapill.android.lyrics.LyricsState
@@ -102,7 +104,7 @@ internal fun LyricsPanel(ui: IslandUi, media: MediaUi?, accent: Color, actions: 
     val cardIndex = ui.cards.indexOf(CardKind.MEDIA).coerceAtLeast(0)
     // The sync controls show for a moment when a track's lyrics appear, then again whenever the lyrics are tapped.
     val tune = remember(media?.trackId) { mutableStateOf(true) }
-    LaunchedEffect(tune.value, ui.lyricsOffsetMs) {
+    LaunchedEffect(tune.value, ui.lyricsOffsetMs, ui.settings.lyricsKaraoke) {
         if (tune.value) {
             delay(3400)
             tune.value = false
@@ -193,7 +195,7 @@ private fun LyricsArea(
         when (val state = ui.lyrics) {
             is LyricsState.Ready -> {
                 LyricsBody(state, ui, media, accent, Modifier.fillMaxSize())
-                TuneBar(state, ui.lyricsOffsetMs, tune.value, actions, Modifier.align(Alignment.BottomCenter))
+                TuneBar(state, ui.lyricsOffsetMs, tune.value, actions, accent, ui.settings.lyricsKaraoke && !ui.reducedMotion, Modifier.align(Alignment.BottomCenter))
             }
             is LyricsState.Pick -> LyricsPick(state, actions)
             is LyricsState.Unavailable -> LyricsMessage(state, actions)
@@ -224,6 +226,18 @@ private fun LyricsBody(state: LyricsState.Ready, ui: IslandUi, media: MediaUi?, 
     val active = if (synced) LyricsSync.activeIndex(lines, lookup) else -1
     val activeColor = if (s.lyricsHighlight == LyricsHighlight.ACCENT) accent else Color.White
 
+    // Karaoke fill (Beta): one clock for the whole list, read only while drawing the current line.
+    val karaokeOn = s.lyricsKaraoke && synced && !reduced
+    val frame = rememberFrameClock(karaokeOn && playing, 16L)
+    val feed = if (karaokeOn) {
+        KaraokeFeed(
+            clock = frame,
+            lookupPositionMs = { LyricsSync.lookupPosition(media?.positionNow() ?: 0L, ui.lyricsOffsetMs) },
+        )
+    } else {
+        null
+    }
+
     val listState = rememberLazyListState()
     LaunchedEffect(active, synced, lines.size, reduced) {
         if (synced) centerLine(listState, active.coerceAtLeast(0), animate = !reduced)
@@ -235,7 +249,13 @@ private fun LyricsBody(state: LyricsState.Ready, ui: IslandUi, media: MediaUi?, 
         LazyColumn(
             state = listState,
             modifier = Modifier.fillMaxSize().fadeVertical(30.dp),
-            contentPadding = PaddingValues(top = if (synced) half else 6.dp, bottom = if (synced) half else 30.dp),
+            // The glow around the lit letters needs a little room beside the text, or the list would cut it off.
+            contentPadding = PaddingValues(
+                start = if (karaokeOn) 6.dp else 0.dp,
+                top = if (synced) half else 6.dp,
+                end = if (karaokeOn) 4.dp else 0.dp,
+                bottom = if (synced) half else 30.dp,
+            ),
             userScrollEnabled = !synced,
         ) {
             itemsIndexed(lines) { index, line ->
@@ -244,8 +264,10 @@ private fun LyricsBody(state: LyricsState.Ready, ui: IslandUi, media: MediaUi?, 
                     line = line,
                     distance = if (synced) abs(index - active.coerceAtLeast(0)) else -1,
                     isActive = isActive,
-                    activeWord = if (isActive && state.syncKind == SyncKind.WORD) LyricsSync.activeWordIndex(line, lookup) else -1,
-                    barProgress = if (isActive && s.lyricsHighlight == LyricsHighlight.BAR) LyricsSync.lineProgress(lines, index, lookup) else 0f,
+                    activeWord = if (isActive && !karaokeOn && state.syncKind == SyncKind.WORD) LyricsSync.activeWordIndex(line, lookup) else -1,
+                    barProgress = if (isActive && !karaokeOn && s.lyricsHighlight == LyricsHighlight.BAR) LyricsSync.lineProgress(lines, index, lookup) else 0f,
+                    karaoke = feed,
+                    nextStartMs = lines.getOrNull(index + 1)?.timeMs,
                     activeColor = activeColor,
                     accent = accent,
                     fontSp = fontSp,
@@ -286,16 +308,20 @@ private fun LyricRow(
     isActive: Boolean,
     activeWord: Int,
     barProgress: Float,
+    karaoke: KaraokeFeed?,
+    nextStartMs: Long?,
     activeColor: Color,
     accent: Color,
     fontSp: Float,
     gap: Dp,
     reduced: Boolean,
 ) {
+    // With the karaoke fill the current line starts dim and is lit letter by letter, so its base is dimmer.
+    val karaokeLine = karaoke != null && line.text.isNotBlank()
     // The current line is solid white; the lines around it fade out with their distance from it.
     val target = when {
         distance < 0 -> 0.86f
-        isActive -> 1f
+        isActive -> if (karaokeLine) 0.5f else 1f
         distance == 1 -> 0.56f
         distance == 2 -> 0.38f
         else -> 0.26f
@@ -307,11 +333,12 @@ private fun LyricRow(
         lineHeight = (fontSp * 1.26f).sp,
         fontWeight = FontWeight.Bold,
         letterSpacing = (-0.1f).sp,
-        color = lerp(Color.White, activeColor, hot).copy(alpha = level),
+        color = (if (karaokeLine) Color.White else lerp(Color.White, activeColor, hot)).copy(alpha = level),
         shadow = OverlayShadow,
     )
     val words = line.words
-    val text: AnnotatedString = if (isActive && words != null && activeWord >= 0) {
+    val layoutHolder = remember { KaraokeText() }
+    val text: AnnotatedString = if (!karaokeLine && isActive && words != null && activeWord >= 0) {
         buildAnnotatedString {
             words.forEachIndexed { i, w ->
                 if (i > 0) append(" ")
@@ -342,6 +369,7 @@ private fun LyricRow(
             style = style,
             maxLines = 3,
             overflow = TextOverflow.Ellipsis,
+            onTextLayout = { layoutHolder.layout = it },
             modifier = Modifier
                 .fillMaxWidth()
                 .graphicsLayer {
@@ -349,14 +377,37 @@ private fun LyricRow(
                     scaleX = k
                     scaleY = k
                     transformOrigin = TransformOrigin(0f, 0.5f)
-                },
+                }
+                .then(
+                    if (karaoke != null && karaokeLine && (isActive || hot > 0.01f)) {
+                        Modifier.karaokeFill(
+                            text = layoutHolder,
+                            feed = karaoke,
+                            charsAt = { position -> KaraokeFill.filledChars(line, nextStartMs, position) },
+                            fontSp = fontSp,
+                            fill = activeColor,
+                            glow = accent,
+                            strength = hot,
+                        )
+                    } else {
+                        Modifier
+                    },
+                ),
         )
     }
 }
 
 /** Source, kind of sync and the timing offset. Appears over the bottom of the lyrics and fades away by itself. */
 @Composable
-private fun TuneBar(state: LyricsState.Ready, offsetMs: Int, visible: Boolean, actions: IslandActions, modifier: Modifier) {
+private fun TuneBar(
+    state: LyricsState.Ready,
+    offsetMs: Int,
+    visible: Boolean,
+    actions: IslandActions,
+    accent: Color,
+    karaokeOn: Boolean,
+    modifier: Modifier,
+) {
     val a by animateFloatAsState(if (visible) 1f else 0f, tween(220), label = "tune")
     if (a < 0.01f) return
     val kind = when (state.syncKind) {
@@ -407,7 +458,29 @@ private fun TuneBar(state: LyricsState.Ready, offsetMs: Int, visible: Boolean, a
                     enabled = offsetMs != 0,
                 )
             }
+            KaraokeChip(on = karaokeOn, accent = accent, onClick = { actions.toggleKaraoke() })
         }
+    }
+}
+
+/** Quick switch for the karaoke fill. It is labelled Beta because the timing of line-synced lyrics is an estimate. */
+@Composable
+private fun KaraokeChip(on: Boolean, accent: Color, onClick: () -> Unit) {
+    val tint by animateFloatAsState(if (on) 1f else 0f, tween(200), label = "karaokeChip")
+    Row(
+        Modifier
+            .height(30.dp)
+            .pressable(label = if (on) "Turn the karaoke fill off (Beta)" else "Turn the karaoke fill on (Beta)", onClick = onClick)
+            .clip(CircleShape)
+            .background(lerp(Color.White.copy(alpha = 0.12f), accent.copy(alpha = 0.34f), tint))
+            .padding(horizontal = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        PillText("Karaoke", NovaType.Button.copy(fontSize = 11.sp), color = if (on) Color.White else NovaColors.Text2)
+        Spacer(Modifier.width(5.dp))
+        PillText("[Beta]", NovaType.Caption.copy(fontSize = 9.sp), color = NovaColors.Text3)
+        Spacer(Modifier.width(7.dp))
+        PillText(if (on) "On" else "Off", NovaType.Button.copy(fontSize = 11.sp), color = if (on) Color.White else NovaColors.Text2)
     }
 }
 

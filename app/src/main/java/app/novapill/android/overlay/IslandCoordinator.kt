@@ -475,7 +475,7 @@ class IslandCoordinator(
                 heightDp = size.heightDp + IslandLayout.WINDOW_PAD_BOTTOM_DP,
                 touchable = !collapsedKind || reposition,
                 watchOutside = kind == PillKind.EXPANDED,
-                shrinkDelayMs = if (reduced) 240L else 620L,
+                shrinkDelayMs = IslandMotion.windowShrinkDelayMs(reduced),
                 catcher = if (visible && collapsedKind && !reposition) {
                     RectDp(placement.leftDp, placement.topDp, placement.leftDp + size.widthDp, placement.topDp + size.heightDp)
                 } else {
@@ -668,6 +668,10 @@ class IslandCoordinator(
     override fun resetLyricsOffset() {
         val key = g.media.current.value?.lyricsKey ?: return
         g.settings.update { st -> st.copy(trackOffsets = st.trackOffsets - key) }
+    }
+
+    override fun toggleKaraoke() {
+        g.settings.update { st -> st.copy(lyricsKaraoke = !st.lyricsKaraoke) }
     }
 
     // ---- tools ----

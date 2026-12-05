@@ -261,6 +261,14 @@ class NovaSettingsCodecTest {
     }
 
     @Test
+    fun theKaraokeSwitchRoundTripsAndIsOnByDefault() {
+        assertEquals(true, NovaSettings().lyricsKaraoke)
+        val off = NovaSettings(lyricsKaraoke = false)
+        assertEquals(false, NovaSettingsCodec.decode(NovaSettingsCodec.encode(off)).lyricsKaraoke)
+        assertEquals(true, NovaSettingsCodec.decode("{\"schema\":3}").lyricsKaraoke)
+    }
+
+    @Test
     fun unknownSystemPeekGroupsAreDroppedAndOldFilesKeepEverythingOn() {
         val decoded = NovaSettingsCodec.decode("""{"hiddenSystemPeeks":["ringer","made_up",7]}""")
         assertEquals(setOf("ringer"), decoded.hiddenSystemPeeks)

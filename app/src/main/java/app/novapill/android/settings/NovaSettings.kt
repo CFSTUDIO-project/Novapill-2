@@ -144,6 +144,8 @@ data class NovaSettings(
     val lyricsFontPercent: Int = 100,
     val lyricsSpacingPercent: Int = 100,
     val lyricsHighlight: LyricsHighlight = LyricsHighlight.SOFT,
+    /** Beta: the current line fills with colour and glow, letter by letter, as it is sung. */
+    val lyricsKaraoke: Boolean = true,
     val lyricsOffsetMs: Int = 0,
     val trackOffsets: Map<String, Int> = emptyMap(),
 
@@ -311,6 +313,7 @@ object NovaSettingsCodec {
         m["lyricsFontPercent"] = s.lyricsFontPercent
         m["lyricsSpacingPercent"] = s.lyricsSpacingPercent
         m["lyricsHighlight"] = s.lyricsHighlight
+        m["lyricsKaraoke"] = s.lyricsKaraoke
         m["lyricsOffsetMs"] = s.lyricsOffsetMs
         m["trackOffsets"] = s.trackOffsets
 
@@ -496,6 +499,7 @@ object NovaSettingsCodec {
             lyricsFontPercent = int("lyricsFontPercent", d.lyricsFontPercent, 80, 140),
             lyricsSpacingPercent = int("lyricsSpacingPercent", d.lyricsSpacingPercent, 80, 140),
             lyricsHighlight = root.enumOf("lyricsHighlight", d.lyricsHighlight),
+            lyricsKaraoke = bool("lyricsKaraoke", d.lyricsKaraoke),
             lyricsOffsetMs = snapOffset(int("lyricsOffsetMs", d.lyricsOffsetMs, NovaSettings.OFFSET_MIN_MS, NovaSettings.OFFSET_MAX_MS)),
             trackOffsets = offsets,
 

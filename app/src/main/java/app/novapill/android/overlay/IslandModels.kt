@@ -125,6 +125,9 @@ interface IslandActions {
     fun nudgeLyricsOffset(deltaMs: Int)
     fun resetLyricsOffset()
 
+    /** Switches the karaoke fill of the lyric lines (Beta) on or off. */
+    fun toggleKaraoke()
+
     fun setVolume(fraction: Float)
 
     fun startTimer(minutes: Int)
@@ -204,6 +207,7 @@ open class NoopIslandActions : IslandActions {
     override fun chooseLyrics(index: Int) {}
     override fun nudgeLyricsOffset(deltaMs: Int) {}
     override fun resetLyricsOffset() {}
+    override fun toggleKaraoke() {}
     override fun setVolume(fraction: Float) {}
     override fun startTimer(minutes: Int) {}
     override fun pauseTimer() {}

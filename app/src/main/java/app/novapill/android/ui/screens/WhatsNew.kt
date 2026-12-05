@@ -33,7 +33,8 @@ internal val WHATS_NEW_V3: List<String> = listOf(
     "Updates (Settings): looks at this app's GitHub releases, shows what changed, downloads the file, verifies it and hands it to Android to install. The button is grey when you are up to date, and a banner appears when there is something new. After an update the island starts again by itself if it was on. Preview shows every screen with sample data.",
     "Phone events: the pill also announces a charger being connected, a full battery, a low battery (20, 10 and 5 percent), the sound mode and Do Not Disturb. Switch each one off in Settings, Notifications.",
     "Real weather art for your city: clouds, sun, rain, heavy rain, snow and storms move in the pill.",
-    "Closing the pill is smoother: it no longer jumps sideways.",
+    "Karaoke lyrics [Beta] (Settings, Music, Lyrics look): the current line lights up letter by letter, with a soft glow, as it is sung. Switch it on or off in Settings or from the lyrics view. Most lyric files only time whole lines, so the letters follow an estimate.",
+    "Opening and closing the pill is much smoother: it grows and shrinks in one soft motion, closes without a bounce, and its content appears only once there is room for it.",
 )
 
 @Composable

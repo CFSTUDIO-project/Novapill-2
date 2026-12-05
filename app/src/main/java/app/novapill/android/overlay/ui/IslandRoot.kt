@@ -3,7 +3,6 @@ package app.novapill.android.overlay.ui
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.AnimationSpec
-import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
@@ -21,12 +20,12 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.requiredSize
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
@@ -50,11 +49,14 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Density
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.constrainHeight
+import androidx.compose.ui.unit.constrainWidth
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.novapill.android.core.CardKind
@@ -62,12 +64,15 @@ import app.novapill.android.media.MediaUi
 import app.novapill.android.notif.PeekPayload
 import app.novapill.android.overlay.IslandActions
 import app.novapill.android.overlay.IslandLayout
+import app.novapill.android.overlay.IslandMotion
 import app.novapill.android.overlay.IslandUi
 import app.novapill.android.overlay.LayoutRequest
 import app.novapill.android.overlay.PillKind
 import app.novapill.android.overlay.ScreenInfo
 import app.novapill.android.ui.theme.NovaColors
 import app.novapill.android.ui.theme.NovaType
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.launch
 import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.min
@@ -103,27 +108,67 @@ fun IslandRoot(ui: IslandUi, actions: IslandActions, modifier: Modifier = Modifi
     }
 }
 
+/**
+ * The pill's animated width, height, corner radius and centre (all in dp). They are plain numbers that are only read
+ * while the pill is laid out, placed and drawn, so a morph never recomposes the pill or the panel inside it; the
+ * panels read the same numbers to decide how much of their content to show.
+ */
+@Stable
+private class PillMorph(width: Float, height: Float, corner: Float, centerX: Float) {
+    val width = Animatable(width)
+    val height = Animatable(height)
+    val corner = Animatable(corner)
+    val centerX = Animatable(centerX)
+
+    /**
+     * Moves to a new geometry. A move that is still running is taken over with its current speed, so changing the
+     * target half-way never jerks. All four numbers use the same spring, so the shape stays in proportion.
+     */
+    suspend fun moveTo(toWidth: Float, toHeight: Float, toCorner: Float, toCenterX: Float, reduced: Boolean) {
+        val opening = IslandMotion.isOpening(width.value, height.value, toWidth, toHeight)
+        val spec = morphSpec(opening, reduced)
+        coroutineScope {
+            launch { width.animateTo(toWidth, spec) }
+            launch { height.animateTo(toHeight, spec) }
+            launch { corner.animateTo(toCorner, spec) }
+            launch { centerX.animateTo(toCenterX, spec) }
+        }
+    }
+}
+
+/** A soft spring for a pill that grows, a critically damped one (no bounce back) for a pill that shrinks. */
+private fun morphSpec(opening: Boolean, reduced: Boolean): AnimationSpec<Float> = when {
+    reduced -> tween<Float>(140)
+    opening -> spring<Float>(dampingRatio = IslandMotion.OPEN_DAMPING, stiffness = IslandMotion.OPEN_STIFFNESS)
+    else -> spring<Float>(dampingRatio = IslandMotion.CLOSE_DAMPING, stiffness = IslandMotion.CLOSE_STIFFNESS)
+}
+
+private fun pillShape(notch: Boolean, cornerDp: Float): Shape =
+    if (notch) NotchShape(IslandLayout.NOTCH_EAR_DP, cornerDp) else RoundedCornerShape(cornerDp.dp)
+
 @Composable
 private fun Pill(ui: IslandUi, actions: IslandActions, interactive: Boolean, positioned: Boolean) {
     val s = ui.settings
     val g = ui.geometry
     val reduced = ui.reducedMotion
 
-    val shown by animateFloatAsState(
+    val shown = animateFloatAsState(
         targetValue = if (ui.visible) 1f else 0f,
         animationSpec = if (reduced) tween(120) else spring(dampingRatio = 0.82f, stiffness = 380f),
         label = "shown",
     )
-    if (!ui.visible && shown < 0.01f) return
+    if (!ui.visible && shown.value < 0.01f) return
 
-    val spec: AnimationSpec<Dp> = if (reduced) tween(140) else spring(dampingRatio = 0.78f, stiffness = 320f)
-    val width by animateDpAsState(g.size.widthDp.dp, spec, label = "pillWidth")
-    val height by animateDpAsState(g.size.heightDp.dp, spec, label = "pillHeight")
-    val corner by animateDpAsState(g.size.cornerDp.dp, spec, label = "pillCorner")
+    // Size, corner and centre are animated as plain numbers and read only in the layout, placement and draw phases:
+    // a morph moves the pill without recomposing it or the panel inside it.
+    val morph = remember { PillMorph(g.size.widthDp, g.size.heightDp, g.size.cornerDp, g.placement.centerXDp) }
+    LaunchedEffect(g.size.widthDp, g.size.heightDp, g.size.cornerDp, g.placement.centerXDp, reduced) {
+        morph.moveTo(g.size.widthDp, g.size.heightDp, g.size.cornerDp, g.placement.centerXDp, reduced)
+    }
     // The centre is animated in screen coordinates and the (fixed) window frame is subtracted when placing, so a
     // pill whose centre differs between sizes slides smoothly instead of jumping.
-    val centerX by animateDpAsState(g.placement.centerXDp.dp, spec, label = "pillCenter")
     val frameLeft = g.window.leftDp
+    val notch = g.notch
 
     val media = rememberLatest(ui.media)
     val peek = rememberLatest(ui.peek)
@@ -156,28 +201,35 @@ private fun Pill(ui: IslandUi, actions: IslandActions, interactive: Boolean, pos
         token = if (ui.kind == PillKind.PEEK || ui.kind == PillKind.PEEK_CALL) ui.peek?.key ?: peek?.key.orEmpty() else "",
     )
 
-    val shape: Shape = if (g.notch) NotchShape(IslandLayout.NOTCH_EAR_DP, corner.value) else RoundedCornerShape(corner)
-
     Box(
         Modifier
             .then(
                 if (positioned) {
                     Modifier.offset {
-                        IntOffset((centerX.toPx() - frameLeft * density - width.toPx() / 2f).roundToInt(), 0)
+                        // The same rounded width as the layout below, so both edges move together instead of jittering.
+                        val widthPx = morph.width.value.dp.roundToPx()
+                        IntOffset((morph.centerX.value.dp.toPx() - frameLeft * density - widthPx / 2f).roundToInt(), 0)
                     }
                 } else {
                     Modifier
                 },
             )
-            .size(width, height)
+            .layout { measurable, constraints ->
+                val w = constraints.constrainWidth(morph.width.value.dp.roundToPx())
+                val h = constraints.constrainHeight(morph.height.value.dp.roundToPx())
+                val placeable = measurable.measure(Constraints.fixed(w, h))
+                layout(w, h) { placeable.place(0, 0) }
+            }
             .graphicsLayer {
-                alpha = shown
-                val k = 0.84f + 0.16f * shown
+                val appear = shown.value
+                alpha = appear
+                val k = 0.84f + 0.16f * appear
                 scaleX = k
                 scaleY = k
                 transformOrigin = TransformOrigin(0.5f, 0f)
+                shape = pillShape(notch, morph.corner.value)
+                clip = true
             }
-            .clip(shape)
             .background(Color.Black.copy(alpha = s.opacityPercent / 100f))
             .drawBehind {
                 val a = glow.value
@@ -206,7 +258,7 @@ private fun Pill(ui: IslandUi, actions: IslandActions, interactive: Boolean, pos
                 if (borderLevel > 0f || p > 0f || bottom > 0.01f) {
                     val stroke = 2.dp.toPx()
                     inset(stroke / 2f) {
-                        val path = shape.createOutline(this.size, layoutDirection, this).toPath()
+                        val path = pillShape(notch, morph.corner.value).createOutline(this.size, layoutDirection, this).toPath()
                         val crimson = max(0.9f * borderLevel, 0.9f * p)
                         if (borderLevel > 0f || p > 0f) {
                             drawPath(
@@ -237,13 +289,15 @@ private fun Pill(ui: IslandUi, actions: IslandActions, interactive: Boolean, pos
             }
             .then(if (interactive) Modifier.pillGestures(latestUi, latestActions) else Modifier),
     ) {
+        // Short on purpose: the content also fades with the pill's size (see PanelFrame), so the old panel is gone
+        // almost at once and the new one shows only when the pill has opened enough to hold it.
         Crossfade(
             targetState = key,
             modifier = Modifier.fillMaxSize(),
-            animationSpec = tween(if (reduced) 80 else 240),
+            animationSpec = tween(if (reduced) 80 else 170),
             label = "panel",
         ) { k ->
-            PanelFrame(k, ui, media, peek, mediaAccent, actions)
+            PanelFrame(k, ui, media, peek, mediaAccent, actions, morph, current = k == key)
         }
         if (ui.kind == PillKind.EXPANDED) NoticeChip(ui.notice)
     }
@@ -264,6 +318,8 @@ private fun PanelFrame(
     peek: PeekPayload?,
     mediaAccent: Color,
     actions: IslandActions,
+    morph: PillMorph,
+    current: Boolean,
 ) {
     val g = ui.geometry
     val s = ui.settings
@@ -291,8 +347,27 @@ private fun PanelFrame(
     val ears = if (g.notch) IslandLayout.NOTCH_EAR_DP else 0f
     val contentWidth = natural.widthDp - 2f * ears
 
+    val reduced = ui.reducedMotion
+    // What "fully open" means for this panel: its own size, but never more than the pill will finally be, so the
+    // current panel always reaches full opacity. A panel on its way out keeps its own size, so it fades as the pill
+    // shrinks below it.
+    val openWidth = if (current) min(natural.widthDp, g.size.widthDp) else natural.widthDp
+    val openHeight = if (current) min(panelHeight, g.size.heightDp) else panelHeight
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
-        Box(Modifier.requiredSize(natural.widthDp.dp, panelHeight.dp)) {
+        Box(
+            Modifier
+                .requiredSize(natural.widthDp.dp, panelHeight.dp)
+                .graphicsLayer {
+                    // The content is laid out at its full size from the start; it shows, and grows into place, only as
+                    // the pill becomes big enough to hold it, and goes first when the pill closes.
+                    val reveal = IslandMotion.reveal(morph.width.value, morph.height.value, openWidth, openHeight)
+                    alpha = IslandMotion.contentAlpha(reveal)
+                    val k = if (reduced) 1f else IslandMotion.contentScale(reveal)
+                    scaleX = k
+                    scaleY = k
+                    transformOrigin = TransformOrigin(0.5f, 0f)
+                },
+        ) {
             // Most panels keep their content between the notch ears; the music cards paint right up to the edge
             // (their artwork backdrop must not stop short of the ears) and keep only their content inside.
             val padded = Modifier.fillMaxSize().padding(horizontal = ears.dp)

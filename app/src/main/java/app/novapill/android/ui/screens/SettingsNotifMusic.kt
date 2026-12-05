@@ -269,6 +269,17 @@ internal fun MusicPage(nav: SettingsNav) {
             selected = s.lyricsHighlight.ordinal,
             onSelect = { i -> save { it.copy(lyricsHighlight = LyricsHighlight.entries[i]) } },
         )
+        SwitchRow(
+            title = "Karaoke fill [Beta]",
+            checked = s.lyricsKaraoke,
+            onChange = { v -> save { it.copy(lyricsKaraoke = v) } },
+            subtitle = "The current line lights up letter by letter, with a soft glow, as it is sung.",
+        )
+        Note(
+            "Beta. Most lyric files only time whole lines, so the speed of the fill is estimated from the length of the line and can run a little " +
+                "ahead of or behind the singer. Files with word timing are followed exactly. It replaces the bar and word highlight on the current line, " +
+                "and it stays off while Reduce motion is on. You can also switch it from the lyrics view.",
+        )
 
         SectionLabel("Lyrics timing")
         OffsetRow(
