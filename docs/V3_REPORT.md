@@ -39,9 +39,9 @@ Laporan ini mengikuti format laporan V2. Satu hal harus jelas sejak awal: **lapi
 | Fitur Updates dengan layar loading dan tombol abu-abu | Step 13 | IMPLEMENTED, DEVICE TEST PENDING |
 | Ide lain bergaya Dynamic Island | Peristiwa HP (step 14) | IMPLEMENTED, DEVICE TEST PENDING |
 | Lirik karaoke ON/OFF dengan label [Beta] | Step 15 | IMPLEMENTED, DEVICE TEST PENDING (perkiraan untuk file berwaktu per baris) |
-| Pre-release agar bisa diunduh langsung | Step 16 dan tag `v3.0.0-beta.1` | lihat bagian 7 |
+| Pre-release agar bisa diunduh langsung | Step 16 dan 18: workflow, catatan, APK release di CI | BELUM TERBIT (tag ditolak sesi; lihat bagian 7) |
 | Buka dan tutup lebih mulus lagi | Step 15 | IMPLEMENTED, DEVICE TEST PENDING |
-| Teks pre-release agar orang tahu | `docs/release-notes/3.0.0-beta.1.md` (Inggris dan Indonesia) | lihat bagian 7 |
+| Teks pre-release agar orang tahu | `docs/release-notes/3.0.0-beta.1.md` (Inggris dan Indonesia) | SELESAI DITULIS; akan tampil begitu rilis terbit |
 
 ## 3. RIWAYAT COMMIT (cabang `v3`, dari `main` di `6730da1`)
 
@@ -107,7 +107,7 @@ Seluruhnya sekitar 126 file berubah, 19.105 baris ditambah dan 838 dihapus diban
 - **Kunci tanda tangan:** semua build ditandatangani dengan `app/debug.keystore` yang disimpan di repositori, jadi setiap build menimpa build sebelumnya. Kunci ini publik dan tidak membuktikan siapa pembuat file. Build dari sebelum 3.0.0-beta.1 memakai kunci acak dan harus dihapus sekali.
 - **Tipe release:** rilis GitHub memakai tipe `release` (tidak bisa di-debug, tanpa penciutan), yang jauh lebih mulus untuk animasi Compose daripada tipe debug, ditandatangani dengan kunci bersama yang sama. CI membangunnya di setiap run (`nova-pill-release-apk`).
 - **Workflow `Publish release`:** dijalankan oleh tag `vX.Y.Z[-label.N]`, memeriksa tag sama dengan `versionName`, menjalankan unit test, membangun APK release, menamainya `NOVA-PILL-<versi>.apk`, dan membuat rilis dengan catatan dari `docs/release-notes/<versi>.md`; versi dengan tanda hubung terbit sebagai pre-release. Panduannya di `docs/RELEASING.md`.
-- **Pre-release 3.0.0-beta.1:** tag `v3.0.0-beta.1` dipush setelah build step 17 hijau, dan workflow *Publish release* membuat rilisnya dengan APK `NOVA-PILL-3.0.0-beta.1.apk` serta catatan dua bahasa. Hasil run pertama workflow itu dicatat di akhir bagian ini setelah dicek.
+- **Pre-release 3.0.0-beta.1: belum terbit.** Semua bahannya siap: versi `3.0.0-beta.1` (versionCode 3), catatan dua bahasa di `docs/release-notes/3.0.0-beta.1.md`, dan build release yang sudah hijau di CI. Yang kurang hanya tag `v3.0.0-beta.1`: sesi tempat saya bekerja menolak push tag (HTTP 403, cabang `v3` bisa dipush), dan karena itu penolakan kebijakan, saya tidak mencari jalan memutar. Cara menerbitkannya ada di `docs/RELEASING.md` (langkah 4): buat rilis di halaman Releases GitHub dengan tag baru `v3.0.0-beta.1` pada cabang `v3`, atau gabungkan PR #2 lalu jalankan *Publish release* dari tab Actions. Setelah tag ada, workflow membangun APK, melampirkannya sebagai `NOVA-PILL-3.0.0-beta.1.apk`, mengisi catatan yang kosong, dan menandainya sebagai pre-release. Logika langkah publikasinya diuji dengan `gh` tiruan untuk empat keadaan (rilis belum ada, rilis buatan tangan yang kosong, rilis dengan teks sendiri, teks hanya spasi), tetapi **workflow ini belum pernah berjalan sungguhan**.
 
 ## 8. PENGUJIAN
 
@@ -156,7 +156,8 @@ Seluruhnya sekitar 126 file berubah, 19.105 baris ditambah dan 838 dihapus diban
 | Crash log di About & Debug | IMPLEMENTED, DEVICE TEST PENDING |
 | Flashlight, perekam layar, kalkulator, fitur lama 1.0 dan 2.0 | IMPLEMENTED, DEVICE TEST PENDING (uji ulang) |
 | Audio internal perekam | NOT SUPPORTED |
-| Workflow rilis dan pre-release 3.0.0-beta.1 | IMPLEMENTED; run pertama dicatat di bagian 7 |
+| Workflow rilis | IMPLEMENTED, belum pernah dijalankan (menunggu tag) |
+| Pre-release 3.0.0-beta.1 di halaman Releases | BELUM TERBIT: push tag ditolak sesi; langkah manual di `docs/RELEASING.md` |
 
 Tidak ada fitur yang diberi label DONE & VERIFIED hanya karena tampilannya atau karena berhasil dikompilasi; label itu di tabel ini hanya dipakai untuk logika yang dijalankan unit test dan untuk build di CI.
 

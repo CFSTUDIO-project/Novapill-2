@@ -91,10 +91,28 @@ jobs:
           TAG="${{ steps.version.outputs.tag }}"
           VERSION="${{ steps.version.outputs.version }}"
           FILE="${{ steps.apk.outputs.file }}"
+          NOTES="docs/release-notes/${VERSION}.md"
           if gh release view "$TAG" > /dev/null 2>&1; then
+            # The release already exists, for example one made by hand on the Releases page.
+            # Add the file, and fill in only what is missing: the notes when the text is empty,
+            # the title when it is just the tag, and the pre-release mark when the version has a hyphen.
             gh release upload "$TAG" "$FILE" --clobber
+            EDIT_ARGS=()
+            BODY="$(gh release view "$TAG" --json body --jq '.body' | tr -d '[:space:]')"
+            if [ -f "$NOTES" ] && [ -z "$BODY" ]; then
+              EDIT_ARGS+=(--notes-file "$NOTES")
+            fi
+            CURRENT_TITLE="$(gh release view "$TAG" --json name --jq '.name')"
+            if [ -z "$CURRENT_TITLE" ] || [ "$CURRENT_TITLE" = "$TAG" ]; then
+              EDIT_ARGS+=(--title "NOVA PILL $VERSION")
+            fi
+            case "$VERSION" in
+              *-*) EDIT_ARGS+=(--prerelease) ;;
+            esac
+            if [ "${#EDIT_ARGS[@]}" -gt 0 ]; then
+              gh release edit "$TAG" "${EDIT_ARGS[@]}"
+            fi
           else
-            NOTES="docs/release-notes/${VERSION}.md"
             if [ -f "$NOTES" ]; then
               NOTE_ARGS=(--notes-file "$NOTES")
             else

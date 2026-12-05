@@ -17,7 +17,7 @@ A Dynamic-Island-style pill for Android. It sits at the top of the screen and sh
   <img alt="Device test pending" src="https://img.shields.io/badge/device%20test-pending-555555?style=flat-square&labelColor=000000">
 </p>
 
-> **Version 3.0.0, in testing.** The first pre-release, **3.0.0-beta.1**, can be downloaded from [Releases](https://github.com/CFSTUDIO-project/Novapill-2/releases). The whole project builds on GitHub Actions and the unit tests pass, but nobody has run it on a real phone yet, so every feature that needs a device is marked as pending. The [Status](#status) table says exactly what is verified and what is not. Indonesian version: [README.id.md](README.id.md).
+> **Version 3.0.0, in testing.** Pre-releases are published on [Releases](https://github.com/CFSTUDIO-project/Novapill-2/releases); if that page is still empty, the newest green run in the Actions tab has the same APK as the artifact `nova-pill-release-apk`. The whole project builds on GitHub Actions and the unit tests pass, but nobody has run it on a real phone yet, so every feature that needs a device is marked as pending. The [Status](#status) table says exactly what is verified and what is not. Indonesian version: [README.id.md](README.id.md).
 
 ## Contents
 
@@ -42,7 +42,7 @@ A Dynamic-Island-style pill for Android. It sits at the top of the screen and sh
 
 ## Download and install
 
-1. Open [Releases](https://github.com/CFSTUDIO-project/Novapill-2/releases) and pick the newest one. A release marked **Pre-release** is a test version.
+1. Open [Releases](https://github.com/CFSTUDIO-project/Novapill-2/releases) and pick the newest one. A release marked **Pre-release** is a test version. If the page has no release yet, open the newest green run of **Android build** in the Actions tab and download the artifact `nova-pill-release-apk` (a zip that holds the APK).
 2. Download `NOVA-PILL-<version>.apk` from **Assets** on your phone. It needs Android 8.0 or newer.
 3. If an older NOVA PILL is installed, uninstall it first. Earlier test builds were signed with a different key, and Android never installs an app over one signed with another key. Your settings go with it. Builds from 3.0.0-beta.1 on all use the same key and install over each other.
 4. Open the file and allow installs from your browser or file manager if Android asks.
@@ -256,13 +256,13 @@ The commands run on your phone only, and only when you press something.
 2. It sets up JDK 17, the Android SDK and Gradle, builds the debug APK (`:app:assembleDebug`) and the release APK (`:app:assembleRelease`), runs the unit tests (`:app:testDebugUnitTest`) and Android Lint, and uploads the APKs as the artifacts **`nova-pill-debug-apk`** and **`nova-pill-release-apk`**, plus the test and lint reports.
 3. Both APKs are signed with one shared key kept in the repository (`app/debug.keystore`), so every build installs over the previous one. The key is public and proves nothing about who built the file; no secret is needed or stored. The release type is not debuggable, which is noticeably smoother for animations; nothing is shrunk or renamed.
 
-Last verified on GitHub Actions: commit `037c119` (2026-12-05), both runs green: the debug APK and the release APK were built, the unit tests passed and Android Lint finished. The release workflow (tag, build, publish) runs for the first time with the 3.0.0-beta.1 tag, see the Actions tab.
+Last verified on GitHub Actions: commit `51e7242` (2026-12-05), both runs green: the debug APK and the release APK were built, the unit tests passed and Android Lint finished. Later commits change only documentation and the release workflow. The release workflow (tag, build, publish) has not run yet; its first run is the 3.0.0-beta.1 tag.
 
 Local build: install JDK 17 and the Android SDK (API 36), open the project folder in Android Studio or run `./gradlew :app:assembleDebug`. The APK ends up in `app/build/outputs/apk/debug/`.
 
 ## Releases and updates
 
-A release is published by pushing a tag such as `v3.0.0-beta.1`. The workflow **Publish release** checks that the tag matches `versionName`, runs the unit tests, builds the release APK, names it `NOVA-PILL-<version>.apk` and creates the GitHub release with the notes from `docs/release-notes/<version>.md`. A version with a hyphen (for example `3.0.0-beta.1`) is published as a **pre-release**. The app's *Updates* page reads these releases. The step-by-step guide, including the rule for `versionCode`, is in [`docs/RELEASING.md`](docs/RELEASING.md).
+A release is published by pushing a tag such as `v3.0.0-beta.1`. The workflow **Publish release** checks that the tag matches `versionName`, runs the unit tests, builds the release APK, names it `NOVA-PILL-<version>.apk` and creates the GitHub release with the notes from `docs/release-notes/<version>.md`. A version with a hyphen (for example `3.0.0-beta.1`) is published as a **pre-release**. The app's *Updates* page reads these releases. If a tag cannot be pushed from where you work, create the release on the Releases page instead; the workflow then adds the APK and fills in what you left empty. The step-by-step guide, including the rule for `versionCode`, is in [`docs/RELEASING.md`](docs/RELEASING.md).
 
 ## Testing
 
@@ -277,7 +277,7 @@ Labels used: **DONE & VERIFIED**, **IMPLEMENTED, DEVICE TEST PENDING**, **PARTIA
 
 | Area | Status | Unit-tested logic |
 |---|---|---|
-| Gradle build of the whole app plus unit tests on GitHub Actions | DONE & VERIFIED (commit `037c119`) | the whole suite |
+| Gradle build of the whole app plus unit tests on GitHub Actions | DONE & VERIFIED (commit `51e7242`) | the whole suite |
 | Island state machine and card priority | DONE & VERIFIED (logic only) | yes |
 | Settings codec and migrations 1 and 2 to 3 | DONE & VERIFIED (logic only) | yes |
 | Open and close motion (springs, reveal, window shrink) | IMPLEMENTED, DEVICE TEST PENDING | spring maths: yes |
@@ -294,7 +294,7 @@ Labels used: **DONE & VERIFIED**, **IMPLEMENTED, DEVICE TEST PENDING**, **PARTIA
 | Cleaner | IMPLEMENTED, DEVICE TEST PENDING | rules: yes |
 | Edge controls | IMPLEMENTED, DEVICE TEST PENDING | no |
 | Updates: check, download, verify, install | IMPLEMENTED, DEVICE TEST PENDING | rules, notes: yes |
-| Release workflow (tag, build, publish) | IMPLEMENTED; first run is the 3.0.0-beta.1 release | no |
+| Release workflow (tag, build, publish) | IMPLEMENTED, not run yet; its first run is the 3.0.0-beta.1 tag | no |
 | Flashlight follows the real torch state | IMPLEMENTED, DEVICE TEST PENDING | tracker: yes |
 | Screen recorder (video to `Movies/NOVA-PILL`, microphone) | IMPLEMENTED, DEVICE TEST PENDING | state machine: yes |
 | Recorder internal (device) audio | NOT SUPPORTED | none |

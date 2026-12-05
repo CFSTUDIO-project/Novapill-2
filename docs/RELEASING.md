@@ -25,8 +25,10 @@ Suggested codes: beta.1 is 3, beta.2 is 4, and the final 3.0.0 is the next numbe
    git tag v3.0.0-beta.2
    git push origin v3.0.0-beta.2
    ```
-   The workflow can also be started by hand: *Actions, Publish release, Run workflow*, with the tag as input.
-5. **Watch the run** *Publish release*. It checks that the tag and `versionName` agree, runs the unit tests, builds the release APK, and creates the release (or, if one with that tag exists, replaces its APK).
+   The workflow can also be started by hand: *Actions, Publish release, Run workflow*, with the tag as input. That button only appears once `release.yml` is on the default branch.
+
+   **If you cannot push tags** (some environments refuse it), make the release on the web page instead: *Releases, Draft a new release, Choose a tag*, type `v3.0.0-beta.2`, pick *Create new tag on publish*, set **Target** to the branch you built (not the default branch unless it holds this version), tick *Set as a pre-release* for a hyphenated version, and publish. Publishing the tag starts the workflow, which then adds the APK to that release and fills in what you left empty (see step 5).
+5. **Watch the run** *Publish release*. It checks that the tag and `versionName` agree, runs the unit tests, builds the release APK, and creates the release. If a release with that tag already exists (for example one you made by hand), it adds the APK and fills in only what is missing: the notes when the text is empty, the title when it is just the tag, and the pre-release mark when the version has a hyphen. Text you wrote yourself is never overwritten.
 6. **Check the release page:** the *Pre-release* label where it belongs, the file `NOVA-PILL-<version>.apk` under Assets, and the notes.
 7. **Try it:** install the file on a phone. To try the in-app update, install the previous version first, then open *Settings, Updates, Check now*.
 
@@ -59,5 +61,6 @@ Two things follow from this:
 - **"The tag says X but versionName is Y."** Change one of them, delete the wrong tag (`git push origin :refs/tags/v3.0.0-beta.2`) and tag again.
 - **The workflow fails in the unit tests or the build.** No release is created. Fix the code, push, and tag again (delete the old tag first, as above).
 - **The release exists but the file is wrong.** Run the workflow again for the same tag; it replaces the APK and keeps the notes. Edit the notes on the release page if needed.
+- **`git push` of the tag is refused (HTTP 403).** The environment you push from does not allow tag pushes. Make the release on the GitHub web page as described in step 4; the tag is created there.
 - **The Updates page says "This release is older than your app".** The new APK has a lower `versionCode` than the installed app. Raise it and publish again.
 - **People on a build with another signing key see "Signed with a different key".** They have to uninstall once; the page tells them how.

@@ -14,7 +14,7 @@ Pil bergaya Dynamic Island untuk Android. Tampil di bagian atas layar dan menamp
   <img alt="Uji di perangkat belum" src="https://img.shields.io/badge/uji%20di%20HP-belum-555555?style=flat-square&labelColor=000000">
 </p>
 
-> **Versi 3.0.0, masih diuji.** Pre-release pertama, **3.0.0-beta.1**, bisa diunduh di [Releases](https://github.com/CFSTUDIO-project/Novapill-2/releases). Seluruh proyek berhasil di-build di GitHub Actions dan unit test lulus, tetapi belum ada yang menjalankannya di HP sungguhan, jadi setiap fitur yang butuh perangkat masih berstatus menunggu uji. Tabel [Status](#status) menjelaskan apa yang sudah terverifikasi dan apa yang belum. Versi Inggris: [README.md](README.md).
+> **Versi 3.0.0, masih diuji.** Pre-release diterbitkan di [Releases](https://github.com/CFSTUDIO-project/Novapill-2/releases); kalau halaman itu masih kosong, run hijau terbaru di tab Actions punya APK yang sama sebagai artefak `nova-pill-release-apk`. Seluruh proyek berhasil di-build di GitHub Actions dan unit test lulus, tetapi belum ada yang menjalankannya di HP sungguhan, jadi setiap fitur yang butuh perangkat masih berstatus menunggu uji. Tabel [Status](#status) menjelaskan apa yang sudah terverifikasi dan apa yang belum. Versi Inggris: [README.md](README.md).
 
 ## Isi
 
@@ -22,7 +22,7 @@ Pil bergaya Dynamic Island untuk Android. Tampil di bagian atas layar dan menamp
 
 ## Unduh dan pasang
 
-1. Buka [Releases](https://github.com/CFSTUDIO-project/Novapill-2/releases) dan pilih yang terbaru. Rilis bertanda **Pre-release** adalah versi uji coba.
+1. Buka [Releases](https://github.com/CFSTUDIO-project/Novapill-2/releases) dan pilih yang terbaru. Rilis bertanda **Pre-release** adalah versi uji coba. Kalau halaman itu belum punya rilis, buka run **Android build** hijau terbaru di tab Actions dan unduh artefak `nova-pill-release-apk` (zip berisi APK).
 2. Unduh `NOVA-PILL-<versi>.apk` dari bagian **Assets** lewat HP kamu. Butuh Android 8.0 atau lebih baru.
 3. Kalau NOVA PILL lama sudah terpasang, hapus dulu. Build uji sebelumnya memakai kunci tanda tangan yang berbeda, dan Android tidak pernah memasang aplikasi di atas aplikasi dengan kunci lain. Pengaturan lama ikut terhapus. Build mulai 3.0.0-beta.1 memakai kunci yang sama, jadi saling menimpa dengan mulus.
 4. Buka file-nya dan izinkan pemasangan dari browser atau pengelola file bila Android bertanya.
@@ -140,11 +140,11 @@ Persetujuan tangkap layar milik sistem terpisah dan ditanyakan setiap kali merek
 2. Ia menyiapkan JDK 17, Android SDK, dan Gradle, membangun APK debug (`:app:assembleDebug`) dan APK release (`:app:assembleRelease`), menjalankan unit test (`:app:testDebugUnitTest`) dan Android Lint, lalu mengunggah APK sebagai artefak **`nova-pill-debug-apk`** dan **`nova-pill-release-apk`** beserta laporan tes dan lint.
 3. Kedua APK ditandatangani dengan satu kunci bersama yang disimpan di repositori (`app/debug.keystore`), jadi setiap build menimpa build sebelumnya. Kunci itu publik dan tidak membuktikan siapa yang membuat file; tidak ada rahasia yang dibutuhkan atau disimpan. Tipe release tidak bisa di-debug sehingga animasi terasa lebih mulus; tidak ada yang diciutkan atau diganti namanya.
 
-Terakhir diverifikasi di GitHub Actions: commit `037c119` (2026-12-05), kedua run hijau: APK debug dan APK release jadi, unit test lulus, dan Android Lint selesai. Workflow rilis (tag, build, terbit) pertama kali berjalan dengan tag 3.0.0-beta.1; lihat tab Actions.
+Terakhir diverifikasi di GitHub Actions: commit `51e7242` (2026-12-05), kedua run hijau: APK debug dan APK release jadi, unit test lulus, dan Android Lint selesai. Commit sesudahnya hanya mengubah dokumentasi dan workflow rilis. Workflow rilis (tag, build, terbit) belum pernah berjalan; run pertamanya adalah tag 3.0.0-beta.1.
 
 ## Rilis dan pembaruan
 
-Rilis dibuat dengan mendorong tag seperti `v3.0.0-beta.1`. Workflow **Publish release** memeriksa tag sama dengan `versionName`, menjalankan unit test, membangun APK release, menamainya `NOVA-PILL-<versi>.apk`, dan membuat rilis GitHub dengan catatan dari `docs/release-notes/<versi>.md`. Versi dengan tanda hubung (misalnya `3.0.0-beta.1`) terbit sebagai **pre-release**. Halaman *Updates* di aplikasi membaca rilis-rilis ini. Panduan langkah demi langkah, termasuk aturan `versionCode`, ada di [`docs/RELEASING.md`](docs/RELEASING.md).
+Rilis dibuat dengan mendorong tag seperti `v3.0.0-beta.1`. Workflow **Publish release** memeriksa tag sama dengan `versionName`, menjalankan unit test, membangun APK release, menamainya `NOVA-PILL-<versi>.apk`, dan membuat rilis GitHub dengan catatan dari `docs/release-notes/<versi>.md`. Versi dengan tanda hubung (misalnya `3.0.0-beta.1`) terbit sebagai **pre-release**. Halaman *Updates* di aplikasi membaca rilis-rilis ini. Kalau tag tidak bisa dipush dari tempat kamu bekerja, buat rilisnya di halaman Releases; workflow lalu menambahkan APK dan mengisi yang kamu kosongkan. Panduan langkah demi langkah, termasuk aturan `versionCode`, ada di [`docs/RELEASING.md`](docs/RELEASING.md).
 
 ## Pengujian
 
@@ -159,7 +159,7 @@ Label: **SELESAI & TERVERIFIKASI**, **DIIMPLEMENTASIKAN, MENUNGGU UJI DI PERANGK
 
 | Area | Status |
 |---|---|
-| Build Gradle seluruh aplikasi dan unit test di GitHub Actions | SELESAI & TERVERIFIKASI (commit `037c119`) |
+| Build Gradle seluruh aplikasi dan unit test di GitHub Actions | SELESAI & TERVERIFIKASI (commit `51e7242`) |
 | State machine pulau dan prioritas kartu, codec pengaturan dan migrasi | SELESAI & TERVERIFIKASI (hanya logikanya) |
 | Gerak buka dan tutup | DIIMPLEMENTASIKAN, MENUNGGU UJI (matematika pegas diuji) |
 | Kartu musik dan lirik, pil musik ringkas | DIIMPLEMENTASIKAN, MENUNGGU UJI |
@@ -175,7 +175,7 @@ Label: **SELESAI & TERVERIFIKASI**, **DIIMPLEMENTASIKAN, MENUNGGU UJI DI PERANGK
 | Cleaner | DIIMPLEMENTASIKAN, MENUNGGU UJI (aturan diuji) |
 | Kontrol tepi layar | DIIMPLEMENTASIKAN, MENUNGGU UJI |
 | Updates: cek, unduh, verifikasi, pasang | DIIMPLEMENTASIKAN, MENUNGGU UJI (aturan diuji) |
-| Workflow rilis (tag, build, terbit) | DIIMPLEMENTASIKAN; run pertamanya adalah rilis 3.0.0-beta.1 |
+| Workflow rilis (tag, build, terbit) | DIIMPLEMENTASIKAN, belum pernah berjalan; run pertamanya adalah tag 3.0.0-beta.1 |
 | Senter mengikuti status nyata | DIIMPLEMENTASIKAN, MENUNGGU UJI (tracker diuji) |
 | Perekam layar (video ke `Movies/NOVA-PILL`, mikrofon) | DIIMPLEMENTASIKAN, MENUNGGU UJI |
 | Audio internal perekam | TIDAK DIDUKUNG |
