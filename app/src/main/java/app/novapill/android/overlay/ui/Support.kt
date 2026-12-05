@@ -31,6 +31,7 @@ import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameMillis
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -71,6 +72,25 @@ internal fun rememberTicker(active: Boolean, intervalMs: Long): State<Long> {
             while (isActive) {
                 delay(intervalMs)
                 state.longValue = SystemClock.elapsedRealtime()
+            }
+        }
+    }
+    return state
+}
+
+/**
+ * Display frame time in milliseconds, written at most every [minIntervalMs] while [active]. Read the value inside a
+ * draw block (never in composition) so that only that block redraws, not the whole panel.
+ */
+@Composable
+internal fun rememberFrameClock(active: Boolean, minIntervalMs: Long = 33L): State<Long> {
+    val state = remember { mutableLongStateOf(0L) }
+    LaunchedEffect(active, minIntervalMs) {
+        if (active) {
+            // One wake-up per step (aligned to a frame) instead of one per display frame: cheap enough to run all day.
+            while (isActive) {
+                state.longValue = withFrameMillis { it }
+                delay((minIntervalMs - 12L).coerceAtLeast(0L))
             }
         }
     }
@@ -259,7 +279,7 @@ internal fun RoundButton(
     Box(
         modifier
             .size(size)
-            .pressable(enabled = enabled, label = label, onClick = onClick)
+            .pressable(enabled = enabled, label = label, pressedScale = 0.88f, wash = Color.White.copy(alpha = 0.16f), onClick = onClick)
             .clip(CircleShape)
             .background(container),
         contentAlignment = Alignment.Center,

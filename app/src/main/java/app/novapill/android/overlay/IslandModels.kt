@@ -8,6 +8,9 @@ import app.novapill.android.lyrics.LyricsState
 import app.novapill.android.media.MediaUi
 import app.novapill.android.notif.PeekPayload
 import app.novapill.android.settings.NovaSettings
+import app.novapill.android.system.ControlAction
+import app.novapill.android.system.ControlSheet
+import app.novapill.android.system.ControlState
 import app.novapill.android.util.BatteryInfo
 import app.novapill.android.util.DeviceStatus
 import app.novapill.android.util.RecordMethod
@@ -42,8 +45,14 @@ data class ToolsUi(
     val page: Int = 0,
     val device: DeviceStatus = DeviceStatus.UNKNOWN,
     val calculatorOpen: Boolean = false,
+    /** Which floating tool windows are open right now. */
+    val floatingOpen: Set<FloatingKind> = emptySet(),
     /** The screen recorder is preparing, recording or stopping. */
     val recorderBusy: Boolean = false,
+    /** The control sheet (Volume, Display, Internet, Bluetooth, Focus) that covers the Quick panel, or null. */
+    val sheet: ControlSheet? = null,
+    /** What the system reports for the controls, read from Android and never assumed. */
+    val controls: ControlState = ControlState(),
 ) {
     val flashAvailable: Boolean get() = torch.available
     val flashOn: Boolean get() = torch.on
@@ -62,6 +71,10 @@ data class PillGeometry(
     val dragDyDp: Float = 0f,
     /** Width of a roughly centred camera hole at the top, or 0 when there is none. */
     val cutoutWidthDp: Float = 0f,
+    /** The overlay window's fixed frame. The pill is placed inside it by absolute offsets. */
+    val window: WindowFrame = WindowFrame(0f, 0f, 0f),
+    /** Notch look (concave ears, attached to the top edge) instead of the floating island. */
+    val notch: Boolean = false,
 )
 
 /** The single immutable description of everything the island draws. The Compose UI renders only this. */
@@ -112,6 +125,9 @@ interface IslandActions {
     fun nudgeLyricsOffset(deltaMs: Int)
     fun resetLyricsOffset()
 
+    /** Switches the karaoke fill of the lyric lines (Beta) on or off. */
+    fun toggleKaraoke()
+
     fun setVolume(fraction: Float)
 
     fun startTimer(minutes: Int)
@@ -142,6 +158,21 @@ interface IslandActions {
     fun recorderOpenSaved()
     fun recorderDismiss()
     fun toggleCalculator()
+
+    /** Opens the floating tool window of this kind, or closes it when it is already open. */
+    fun toggleFloating(kind: FloatingKind)
+
+    /** Clears the caches of other apps (Shizuku) and says on the pill how much space that freed. */
+    fun quickClean()
+
+    /** Opens one of NOVA PILL's own control sheets over the Quick panel. */
+    fun openSheet(sheet: ControlSheet)
+
+    /** Goes back from a control sheet to the Quick panel. */
+    fun closeSheet()
+
+    /** One change to a system control (volume, brightness, Wi-Fi, ...). The result shows up in the control state. */
+    fun control(action: ControlAction)
 
     fun peekTap()
     fun peekAnswer()
@@ -176,6 +207,7 @@ open class NoopIslandActions : IslandActions {
     override fun chooseLyrics(index: Int) {}
     override fun nudgeLyricsOffset(deltaMs: Int) {}
     override fun resetLyricsOffset() {}
+    override fun toggleKaraoke() {}
     override fun setVolume(fraction: Float) {}
     override fun startTimer(minutes: Int) {}
     override fun pauseTimer() {}
@@ -200,6 +232,11 @@ open class NoopIslandActions : IslandActions {
     override fun recorderOpenSaved() {}
     override fun recorderDismiss() {}
     override fun toggleCalculator() {}
+    override fun toggleFloating(kind: FloatingKind) {}
+    override fun quickClean() {}
+    override fun openSheet(sheet: ControlSheet) {}
+    override fun closeSheet() {}
+    override fun control(action: ControlAction) {}
     override fun peekTap() {}
     override fun peekAnswer() {}
     override fun peekDecline() {}

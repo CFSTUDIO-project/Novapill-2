@@ -168,7 +168,7 @@ private fun keyDescription(label: String): String = when (label) {
 
 /** Two diagonal strokes that show where the corner can be dragged. The touch area itself belongs to the window. */
 @Composable
-private fun ResizeGrip(modifier: Modifier) {
+internal fun ResizeGrip(modifier: Modifier) {
     Canvas(modifier.size(18.dp)) {
         val w = size.width
         val h = size.height

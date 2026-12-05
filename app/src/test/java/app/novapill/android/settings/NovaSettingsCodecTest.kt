@@ -1,6 +1,8 @@
 package app.novapill.android.settings
 
+import app.novapill.android.core.SystemPeekGroup
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -146,7 +148,7 @@ class NovaSettingsCodecTest {
 
     @Test
     fun encodedFileCarriesTheCurrentSchema() {
-        assertTrue(NovaSettingsCodec.encode(NovaSettings()).contains("\"schema\":2"))
+        assertTrue(NovaSettingsCodec.encode(NovaSettings()).contains("\"schema\":3"))
     }
 
     @Test
@@ -175,5 +177,103 @@ class NovaSettingsCodecTest {
         assertEquals(false, TempUnits.useFahrenheit(TempUnit.AUTO, ""))
         assertEquals(true, TempUnits.useFahrenheit(TempUnit.FAHRENHEIT, "ID"))
         assertEquals(false, TempUnits.useFahrenheit(TempUnit.CELSIUS, "US"))
+    }
+
+    @Test
+    fun v3StyleBlurAndEdgeSettingsRoundTripAndClamp() {
+        val custom = NovaSettings(
+            islandStyle = IslandStyle.NOTCH,
+            notchInLandscape = false,
+            blurEnabled = false,
+            blurStrength = 25,
+            musicGlow = false,
+            glowIntensity = 80,
+            compactLyrics = false,
+            weatherAnimated = false,
+            edgeHud = false,
+            edgeHudSide = EdgeSide.LEFT,
+            edgeHudVolume = false,
+            edgeHudBrightness = false,
+            edgeHudTimeoutMs = 3000,
+            edgeHudTopDp = 300,
+        )
+        assertEquals(custom, NovaSettingsCodec.decode(NovaSettingsCodec.encode(custom)))
+        val clamped = NovaSettingsCodec.decode("""{"blurStrength":900,"glowIntensity":-4,"edgeHudTimeoutMs":1,"edgeHudTopDp":99999,"islandStyle":"NOPE"}""")
+        assertEquals(100, clamped.blurStrength)
+        assertEquals(10, clamped.glowIntensity)
+        assertEquals(1000, clamped.edgeHudTimeoutMs)
+        assertEquals(600, clamped.edgeHudTopDp)
+        assertEquals(IslandStyle.ISLAND, clamped.islandStyle)
+    }
+
+    @Test
+    fun gameBoostSettingsRoundTripAndAreBounded() {
+        val custom = NovaSettings(
+            gameApps = listOf("com.game.a", "com.game.b"),
+            gameAuto = false,
+            gameHud = false,
+            gameModePerformance = false,
+            gameHighRefresh = false,
+            gameClearRam = false,
+            gameFocus = true,
+        )
+        assertEquals(custom, NovaSettingsCodec.decode(NovaSettingsCodec.encode(custom)))
+        val many = (1..40).joinToString(",") { "\"com.game.g$it\"" }
+        val decoded = NovaSettingsCodec.decode("""{"gameApps":[$many,"com.game.g1","",5]}""")
+        assertEquals(NovaSettings.MAX_GAMES, decoded.gameApps.size)
+        assertEquals("com.game.g1", decoded.gameApps.first())
+        assertEquals(true, NovaSettings().gameAuto)
+        assertEquals(false, NovaSettings().gameFocus)
+        assertTrue(TileKeys.GAME in TileKeys.ALL)
+    }
+
+    @Test
+    fun updateSettingsRoundTripAndDefaultToCheckingWithoutPreReleases() {
+        val defaults = NovaSettings()
+        assertEquals(true, defaults.autoCheckUpdates)
+        assertEquals(false, defaults.includePreReleases)
+        val custom = NovaSettings(autoCheckUpdates = false, includePreReleases = true)
+        assertEquals(custom, NovaSettingsCodec.decode(NovaSettingsCodec.encode(custom)))
+        // A file written before the update page existed keeps the defaults.
+        val old = NovaSettingsCodec.decode("""{"schema":3,"gameFocus":true}""")
+        assertEquals(true, old.autoCheckUpdates)
+        assertEquals(false, old.includePreReleases)
+        assertEquals(true, old.gameFocus)
+    }
+
+    @Test
+    fun systemPeekSettingsRoundTripAndAreOnByDefault() {
+        val defaults = NovaSettings()
+        assertEquals(true, defaults.systemPeeks)
+        assertEquals(emptySet<String>(), defaults.hiddenSystemPeeks)
+        for (g in SystemPeekGroup.entries) assertTrue(defaults.systemPeekOn(g))
+
+        val custom = NovaSettings(hiddenSystemPeeks = setOf("ringer", "focus"))
+        assertEquals(custom, NovaSettingsCodec.decode(NovaSettingsCodec.encode(custom)))
+        assertFalse(custom.systemPeekOn(SystemPeekGroup.RINGER))
+        assertFalse(custom.systemPeekOn(SystemPeekGroup.FOCUS))
+        assertTrue(custom.systemPeekOn(SystemPeekGroup.CHARGING))
+
+        // The master switch wins over the groups.
+        val off = NovaSettings(systemPeeks = false)
+        for (g in SystemPeekGroup.entries) assertFalse(off.systemPeekOn(g))
+        assertEquals(off, NovaSettingsCodec.decode(NovaSettingsCodec.encode(off)))
+    }
+
+    @Test
+    fun theKaraokeSwitchRoundTripsAndIsOnByDefault() {
+        assertEquals(true, NovaSettings().lyricsKaraoke)
+        val off = NovaSettings(lyricsKaraoke = false)
+        assertEquals(false, NovaSettingsCodec.decode(NovaSettingsCodec.encode(off)).lyricsKaraoke)
+        assertEquals(true, NovaSettingsCodec.decode("{\"schema\":3}").lyricsKaraoke)
+    }
+
+    @Test
+    fun unknownSystemPeekGroupsAreDroppedAndOldFilesKeepEverythingOn() {
+        val decoded = NovaSettingsCodec.decode("""{"hiddenSystemPeeks":["ringer","made_up",7]}""")
+        assertEquals(setOf("ringer"), decoded.hiddenSystemPeeks)
+        val old = NovaSettingsCodec.decode("""{"schema":3,"gameFocus":true}""")
+        assertEquals(true, old.systemPeeks)
+        assertEquals(emptySet<String>(), old.hiddenSystemPeeks)
     }
 }

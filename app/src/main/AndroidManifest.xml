@@ -13,6 +13,11 @@
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
     <!-- Quick panel status line: is the phone on Wi-Fi, mobile data or offline. Never changes the connection. -->
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <!-- Control sheets: read whether Wi-Fi is on and which network it joined. Reading only. -->
+    <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
+    <!-- Control sheets: read the Bluetooth state, and list paired devices (Android 12 calls this Nearby devices; the user or Shizuku grants it). -->
+    <uses-permission android:name="android.permission.BLUETOOTH" android:maxSdkVersion="30" />
+    <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
     <!-- Android 13+: show the service notification and the timer-finished notification. -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <!-- Optional "auto start after reboot". -->
@@ -23,10 +28,24 @@
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
     <!-- Android 15+: callback when this app's own windows are visible in a screen recording. -->
     <uses-permission android:name="android.permission.DETECT_SCREEN_RECORDING" />
-    <!-- Optional: only for "Hide in selected apps" (user grants Usage access manually). -->
+    <!-- Optional: lets the edge brightness bar change the screen brightness (the user grants it manually in Android). -->
+    <uses-permission
+        android:name="android.permission.WRITE_SETTINGS"
+        tools:ignore="ProtectedPermissions" />
+    <!-- Optional: "Hide in selected apps", Game Boost starting when a game opens, and the size of each app's cache in the
+         cleaner (the user grants Usage access manually). -->
     <uses-permission
         android:name="android.permission.PACKAGE_USAGE_STATS"
         tools:ignore="ProtectedPermissions" />
+    <!-- Optional: only for the cleaner's search for temporary files, logs and installers in shared storage. The user
+         grants it manually in Android; nothing is read or deleted without it. -->
+    <uses-permission
+        android:name="android.permission.MANAGE_EXTERNAL_STORAGE"
+        tools:ignore="ScopedStorage" />
+
+    <!-- Optional: lets the Updates page hand a downloaded NOVA PILL release to Android's installer. Nothing is installed
+         without the person allowing it in Android and confirming in the installer's own dialog. -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
 
     <uses-feature android:name="android.hardware.camera.flash" android:required="false" />
     <uses-feature android:name="android.hardware.microphone" android:required="false" />
@@ -42,6 +61,8 @@
         <package android:name="moe.shizuku.privileged.api" />
     </queries>
 
+    <!-- usesCleartextTraffic: the floating browser has to open plain http sites too. Every request the app makes
+         itself (weather, lyrics) is https. -->
     <application
         android:name=".NovaApp"
         android:allowBackup="false"
@@ -50,7 +71,8 @@
         android:label="@string/app_name"
         android:roundIcon="@mipmap/ic_launcher_round"
         android:supportsRtl="true"
-        android:theme="@style/Theme.NovaPill">
+        android:theme="@style/Theme.NovaPill"
+        android:usesCleartextTraffic="true">
 
         <activity
             android:name=".MainActivity"
@@ -127,11 +149,17 @@
             android:exported="false">
             <intent-filter>
                 <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
             </intent-filter>
         </receiver>
 
         <receiver
             android:name=".service.TimerReceiver"
+            android:exported="false" />
+
+        <!-- Receives Android's answer when the Updates page has handed a downloaded release to the installer. -->
+        <receiver
+            android:name=".system.InstallResultReceiver"
             android:exported="false" />
 
         <!-- Shizuku status only (optional integration; no feature depends on it). -->

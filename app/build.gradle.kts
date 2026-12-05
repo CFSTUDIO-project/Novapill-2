@@ -15,7 +15,20 @@ android {
         minSdk = 26
         targetSdk = 36
         versionCode = 3
-        versionName = "3.0.0"
+        versionName = "3.0.0-beta.1"
+    }
+
+    signingConfigs {
+        // Every build is signed with the same debug key, kept in this repository, so a new build installs over the
+        // one before it and keeps the app's data. Android requires the same key for an update.
+        // It is a public key with the usual debug passwords: it does not prove who built a file. To publish the
+        // app for other people, sign a release build with a key of your own and keep that key out of the repository.
+        getByName("debug") {
+            storeFile = file("debug.keystore")
+            storePassword = "android"
+            keyAlias = "androiddebugkey"
+            keyPassword = "android"
+        }
     }
 
     buildTypes {
@@ -23,8 +36,13 @@ android {
             isMinifyEnabled = false
         }
         release {
-            // No signing config on purpose: no keystore or secret lives in this repository.
+            // The release type is what the GitHub releases ship. It is not debuggable, which makes Compose animations
+            // noticeably smoother than in the debug type, and nothing is shrunk or renamed, so nothing can break at
+            // run time. It is signed with the same shared key as the debug type, so either one installs over the other.
+            // That key is public. A build for a store needs a key of your own, kept out of this repository.
             isMinifyEnabled = false
+            isShrinkResources = false
+            signingConfig = signingConfigs.getByName("debug")
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
         }
     }
@@ -51,6 +69,8 @@ android {
 
     lint {
         abortOnError = false
+        // The CI lint run reads the debug type; the release build does not stop to run the "vital" subset again.
+        checkReleaseBuilds = false
     }
 }
 

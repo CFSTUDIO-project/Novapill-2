@@ -81,7 +81,7 @@ class FloatingManager(private val app: Context, private val diagnostics: Diagnos
         FloatingKind.NOTES -> FloatingSpec(kind, "Notes", true, 260, 320, 86, 66, dragStripDp = 48, buttonsZoneDp = 150)
         FloatingKind.BROWSER -> FloatingSpec(kind, "Browser", true, 280, 380, 94, 76, dragStripDp = 44, buttonsZoneDp = 56)
         FloatingKind.LAUNCHER -> FloatingSpec(kind, "Apps", false, 260, 340, 80, 64, dragStripDp = 44, buttonsZoneDp = 56)
-        FloatingKind.GAME_HUD -> FloatingSpec(kind, "Game HUD", false, 148, 86, 1, 1, dragStripDp = -1, buttonsZoneDp = 0, resizable = false, startAtDp = 12 to 96)
+        FloatingKind.GAME_HUD -> FloatingSpec(kind, "Game HUD", false, 164, 92, 1, 1, dragStripDp = 44, buttonsZoneDp = 40, resizable = false, startAtDp = 12 to 96)
     }
 
     private fun contentFor(kind: FloatingKind): @Composable (FloatingHandle) -> Unit = when (kind) {

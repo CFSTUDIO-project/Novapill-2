@@ -1,11 +1,17 @@
 package app.novapill.android.overlay.ui
 
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -14,6 +20,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -21,11 +28,14 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -37,6 +47,9 @@ import app.novapill.android.core.StopwatchMath
 import app.novapill.android.core.StopwatchPhase
 import app.novapill.android.core.TimeFormat
 import app.novapill.android.core.TimerPhase
+import app.novapill.android.lyrics.LyricsState
+import app.novapill.android.lyrics.LyricsSync
+import app.novapill.android.lyrics.SyncKind
 import app.novapill.android.media.MediaUi
 import app.novapill.android.notif.PeekPayload
 import app.novapill.android.overlay.IslandActions
@@ -128,7 +141,9 @@ private fun IdleWeather(ui: IslandUi) {
     when (val w = ui.tools.weather) {
         is WeatherState.Ready -> {
             val tint = if (w.stale) NovaColors.Text3 else NovaColors.Text1
-            NovaIconView(weatherIcon(WeatherCodes.kind(w.info.code, w.info.isDay)), tint, size = 14.dp)
+            val spec = remember(w.info) { glyphFor(w.info) }
+            val clock = rememberFrameClock(ui.settings.weatherAnimated && !ui.reducedMotion, 66L)
+            WeatherGlyph(spec.kind, spec.level, 17.dp, clock, dim = w.stale)
             Spacer(Modifier.width(3.dp))
             PillText(WeatherCodes.formatTemp(w.info.tempC, fahrenheit), NovaType.NumberMid.copy(fontSize = 12.sp), color = tint)
         }
@@ -188,19 +203,8 @@ internal fun CompactPanel(ui: IslandUi, card: CardKind?, media: MediaUi?, widthD
 
 @Composable
 private fun CompactLeft(ui: IslandUi, card: CardKind?, media: MediaUi?, roomDp: Float, accent: Color) {
-    val s = ui.settings
-    val art = (s.heightDp - 14).coerceAtLeast(18).dp
     when (card) {
-        CardKind.MEDIA -> Row(verticalAlignment = Alignment.CenterVertically) {
-            if (s.showArtwork) Artwork(media, art, 7.dp)
-            if (s.showTitleArtist && roomDp >= 92f && media != null) {
-                Spacer(Modifier.width(8.dp))
-                PillText(
-                    media.title.ifBlank { media.appLabel },
-                    NovaType.BodyStrong.copy(fontSize = 13.sp, lineHeight = 16.sp),
-                )
-            }
-        }
+        CardKind.MEDIA -> CompactMusicLeft(ui, media, roomDp, accent)
         CardKind.TIMER -> NovaIconView(NovaIcon.TIMER, accent, size = 18.dp)
         CardKind.STOPWATCH -> NovaIconView(NovaIcon.STOPWATCH, accent, size = 18.dp)
         CardKind.RECORD -> Row(verticalAlignment = Alignment.CenterVertically) {
@@ -233,7 +237,7 @@ private fun CompactRight(ui: IslandUi, card: CardKind?, media: MediaUi?, accent:
                     color = accent,
                     intensityPercent = ui.settings.visualizerIntensity,
                     reduced = ui.reducedMotion,
-                    modifier = Modifier.size(width = 16.dp, height = (ui.settings.heightDp - 20).coerceAtLeast(10).dp),
+                    modifier = Modifier.size(width = 18.dp, height = (ui.settings.heightDp - 20).coerceAtLeast(10).dp),
                 )
             }
             CardKind.TIMER -> CompactTimerText(ui, accent)
@@ -248,6 +252,67 @@ private fun CompactRight(ui: IslandUi, card: CardKind?, media: MediaUi?, accent:
             null -> Unit
         }
     }
+}
+
+/**
+ * The left side of the collapsed music pill: the artwork inside a progress ring (real playback position), and next
+ * to it the title, or the line being sung when synced lyrics are available. The text slides to the next line.
+ */
+@Composable
+private fun CompactMusicLeft(ui: IslandUi, media: MediaUi?, roomDp: Float, accent: Color) {
+    val s = ui.settings
+    val playing = media?.state == MediaPlayState.PLAYING
+    val diameter = (s.heightDp - 8).coerceAtLeast(22).dp
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        if (s.showArtwork) {
+            RingArtwork(media, diameter, accent, playing, ui.reducedMotion, showRing = s.showProgress)
+        }
+        if (s.showTitleArtist && roomDp >= 92f && media != null) {
+            if (s.showArtwork) Spacer(Modifier.width(8.dp))
+            CompactTrackText(ui, media, playing, accent, Modifier.weight(1f))
+        }
+    }
+}
+
+@Composable
+private fun CompactTrackText(ui: IslandUi, media: MediaUi, playing: Boolean, accent: Color, modifier: Modifier) {
+    val lyric = rememberCompactLyric(ui, media, playing)
+    val text = lyric ?: media.title.ifBlank { media.appLabel }
+    val color = if (lyric != null) lerp(Color.White, accent, 0.4f) else Color.White
+    val reduced = ui.reducedMotion
+    AnimatedContent(
+        targetState = text,
+        modifier = modifier.clipToBounds(),
+        transitionSpec = {
+            if (reduced) {
+                fadeIn(tween(80)) togetherWith fadeOut(tween(80))
+            } else {
+                (slideInVertically(tween(320)) { it / 2 } + fadeIn(tween(320))) togetherWith
+                    (slideOutVertically(tween(240)) { -it / 2 } + fadeOut(tween(160)))
+            }
+        },
+        label = "compactText",
+    ) { shown ->
+        MarqueeText(
+            text = shown,
+            style = NovaType.BodyStrong.copy(fontSize = 13.sp, lineHeight = 16.sp),
+            modifier = Modifier.fillMaxWidth().fadeEdges(6.dp),
+            color = color,
+        )
+    }
+}
+
+/** The line being sung right now, when the track has synced lyrics and the setting is on; otherwise null. */
+@Composable
+private fun rememberCompactLyric(ui: IslandUi, media: MediaUi, playing: Boolean): String? {
+    val state = ui.lyrics
+    val usable = ui.settings.compactLyrics && state is LyricsState.Ready &&
+        state.syncKind != SyncKind.NONE && !state.instrumental && state.lines.isNotEmpty()
+    val now by rememberTicker(usable && playing, 250L)
+    if (!usable || state !is LyricsState.Ready) return null
+    val position = media.playback.positionAt(now, media.durationMs)
+    val index = LyricsSync.activeIndex(state.lines, LyricsSync.lookupPosition(position, ui.lyricsOffsetMs))
+    return state.lines.getOrNull(index)?.text?.takeIf { it.isNotBlank() }
 }
 
 private fun badgeIcon(kind: CardKind): NovaIcon = when (kind) {
@@ -346,6 +411,11 @@ internal fun rememberBlink(active: Boolean, low: Float = 0.35f, periodMs: Int = 
 @Composable
 internal fun PeekPanel(peek: PeekPayload?, actions: IslandActions) {
     if (peek == null) return
+    val system = peek.system
+    if (system != null) {
+        SystemPeekRow(peek, system)
+        return
+    }
     // App name, who wrote it, and a one-line preview. Privacy filtering already happened before this point.
     val primary = peek.sender.ifBlank { peek.summary }.ifBlank { "New notification" }
     Row(

@@ -25,9 +25,10 @@ import app.novapill.android.settings.ClockFormat
 import app.novapill.android.settings.IdleInfo
 import app.novapill.android.settings.NovaSettings
 import app.novapill.android.settings.NovaSettingsCodec
+import app.novapill.android.system.ControlAction
+import app.novapill.android.system.FreeformResult
+import app.novapill.android.system.ControlSheet
 import app.novapill.android.util.DeviceStatus
-import app.novapill.android.util.Freeform
-import app.novapill.android.util.FreeformOutcome
 import app.novapill.android.util.IntentLauncher
 import app.novapill.android.util.RecordMethod
 import app.novapill.android.util.SystemAppKind
@@ -66,6 +67,8 @@ class IslandCoordinator(
 
     // Read by initialUi(), so they must be initialised before _ui.
     private var toolsPage = 0
+    private var toolsSheet: ControlSheet? = null
+    private var openingApp = false
     private var deviceStatus = DeviceStatus.UNKNOWN
 
     private val _ui = MutableStateFlow(initialUi())
@@ -98,6 +101,32 @@ class IslandCoordinator(
     private var repositionJob: Job? = null
     private var started = false
 
+    /** Touches on the collapsed pill arrive here, from the invisible catcher window that sits over it. */
+    private val catcherCallbacks = object : PillTouchView.Callbacks {
+        override fun onTap() {
+            haptic()
+            tap()
+        }
+
+        override fun onLongPress() {
+            longPress()
+        }
+
+        override fun onSwipe(dxDp: Float, dyDp: Float) {
+            if (!settings().swipeGestures) return
+            val ui = _ui.value
+            when {
+                abs(dxDp) > abs(dyDp) && abs(dxDp) > SWIPE_H_DP -> {
+                    if (ui.cards.size > 1 && ui.kind == PillKind.COMPACT) {
+                        haptic()
+                        swipeCard(if (dxDp < 0f) 1 else -1)
+                    }
+                }
+                dyDp > SWIPE_V_DP -> expand()
+            }
+        }
+    }
+
     fun start(): Boolean {
         if (started) return true
         started = true
@@ -105,6 +134,11 @@ class IslandCoordinator(
         g.media.start(scope)
         g.foreground.start(scope)
         g.flashlight.start()
+        g.shizuku.start()
+        g.controls.onLeave = { collapse() }
+        g.gameSession.onNotice = { showNotice(it) }
+        g.gameSession.start()
+        g.systemEvents.start()
         val ok = window.attach(outsideTouch = { outsideTouch() }) {
             IslandHost(this@IslandCoordinator)
         }
@@ -112,6 +146,7 @@ class IslandCoordinator(
             stop()
             return false
         }
+        window.attachCatcher(catcherCallbacks)
         scope.launch { for (ignored in trigger) recompute() }
         observe(g.settings.settings)
         observe(g.media.current)
@@ -123,6 +158,7 @@ class IslandCoordinator(
         observe(g.flashlight.state)
         observe(g.recorder.state)
         observe(g.floating.calculatorOpen)
+        observe(g.floating.open)
         observe(g.system.screenOn)
         observe(g.system.powerSave)
         observe(g.foreground.foreground)
@@ -132,6 +168,7 @@ class IslandCoordinator(
         observe(g.volume.level)
         observe(g.battery.info)
         observe(g.weather.state)
+        observe(g.controls.state)
         trigger.trySend(Unit)
         return true
     }
@@ -148,6 +185,12 @@ class IslandCoordinator(
         g.foreground.stop()
         g.flashlight.releaseIfOwned()
         g.flashlight.stop()
+        g.controls.onLeave = null
+        g.controls.stop()
+        g.gameSession.onNotice = null
+        g.gameSession.stop()
+        g.systemEvents.stop()
+        g.shizuku.stop()
         g.floating.closeAll()
         window.detach()
         scope.cancel()
@@ -201,7 +244,10 @@ class IslandCoordinator(
         page = toolsPage,
         device = deviceStatus,
         calculatorOpen = g.floating.calculatorOpen.value,
+        floatingOpen = g.floating.open.value,
         recorderBusy = g.recorder.state.value.busy,
+        sheet = toolsSheet,
+        controls = g.controls.state.value,
     )
 
     // ---- the reducer: engines in, one IslandUi out ----
@@ -326,15 +372,24 @@ class IslandCoordinator(
             else -> PillKind.COMPACT
         }
         val lyricsOn = lyricsOpen && kind == PillKind.EXPANDED && card == CardKind.MEDIA && media != null && media.hasTitle
+        // The collapsed music pill can show the line being sung, so it needs the lyrics too (only when the user
+        // allows it; whether anything is fetched online is still the lyrics provider setting's decision).
+        val compactLyricsOn = s.compactLyrics && kind == PillKind.COMPACT && card == CardKind.MEDIA && media != null && media.hasTitle
 
-        updateLyricsRequest(lyricsOn, media?.trackId, media)
+        updateLyricsRequest(lyricsOn || compactLyricsOn, media?.trackId, media)
         val toolsShown = kind == PillKind.EXPANDED && card == CardKind.TOOLS
         if (toolsShown && !toolsWereShown) {
             // The panel just opened: read the real torch state again and refresh the two cheap facts it shows.
             toolsPage = 0
+            toolsSheet = null
             deviceStatus = g.deviceStatus.read()
             g.flashlight.resync()
             g.weather.refresh()
+            // The control sheets read volume, radios and Do Not Disturb only while the panel is on screen.
+            g.controls.start()
+        } else if (!toolsShown && toolsWereShown) {
+            g.controls.stop()
+            toolsSheet = null
         }
         if (kind == PillKind.IDLE && s.idleInfo == IdleInfo.FULL) g.weather.refresh()
         toolsWereShown = toolsShown
@@ -344,6 +399,7 @@ class IslandCoordinator(
         val cutoutWidthDp = screen.topCutout?.takeIf { abs(it.centerX - screen.widthDp / 2f) < CENTRED_CUTOUT_DP }?.width ?: 0f
         val showVolume = card == CardKind.MEDIA && s.volumeInMusicCard
         val showProgress = s.showProgress && (media?.durationMs ?: 0L) > 0L
+        val notch = s.notchActive(screen.landscape)
         val request = LayoutRequest(
             kind = kind,
             card = card,
@@ -354,18 +410,21 @@ class IslandCoordinator(
             idleInfo = s.idleInfo,
             peekTall = peek?.body != null,
             cutoutWidthDp = cutoutWidthDp,
+            notch = notch,
+            toolsTall = toolsShown && toolsSheet != null,
         )
         var size = IslandLayout.size(request, s, screen)
-        var placement = IslandLayout.placement(size, s, screen)
+        var placement = IslandLayout.placement(size, s, screen, notch)
         var topInset = 0f
         if (kind == PillKind.EXPANDED) {
             topInset = IslandLayout.contentTopInset(placement)
             val extra = max(0f, topInset - EXPANDED_TOP_PADDING_DP)
             if (extra > 0f) {
                 size = size.copy(heightDp = min(size.heightDp + extra, screen.heightDp - 24f))
-                placement = IslandLayout.placement(size, s, screen)
+                placement = IslandLayout.placement(size, s, screen, notch)
             }
         }
+        val frame = IslandLayout.windowFrame(s, screen, cutoutWidthDp, notch)
         val geometry = PillGeometry(
             size = size,
             placement = placement,
@@ -376,6 +435,8 @@ class IslandCoordinator(
             dragDxDp = dragDx,
             dragDyDp = dragDy,
             cutoutWidthDp = cutoutWidthDp,
+            window = frame,
+            notch = notch,
         )
 
         val trackKey = media?.lyricsKey
@@ -402,16 +463,24 @@ class IslandCoordinator(
         )
         prevVisible = visible
 
+        val collapsedKind = kind == PillKind.IDLE || kind == PillKind.COMPACT
+        val reposition = repositioning && visible
         window.apply(
             WindowSpec(
                 visible = visible,
-                fullscreen = repositioning && visible,
-                widthDp = size.widthDp,
-                heightDp = size.heightDp,
-                leftDp = placement.leftDp,
-                topDp = placement.topDp,
+                fullscreen = reposition,
+                leftDp = frame.leftDp,
+                widthDp = frame.widthDp,
+                topDp = frame.topDp,
+                heightDp = size.heightDp + IslandLayout.WINDOW_PAD_BOTTOM_DP,
+                touchable = !collapsedKind || reposition,
                 watchOutside = kind == PillKind.EXPANDED,
-                shrinkDelayMs = if (reduced) 240L else 560L,
+                shrinkDelayMs = IslandMotion.windowShrinkDelayMs(reduced),
+                catcher = if (visible && collapsedKind && !reposition) {
+                    RectDp(placement.leftDp, placement.topDp, placement.leftDp + size.widthDp, placement.topDp + size.heightDp)
+                } else {
+                    null
+                },
             ),
         )
 
@@ -601,6 +670,10 @@ class IslandCoordinator(
         g.settings.update { st -> st.copy(trackOffsets = st.trackOffsets - key) }
     }
 
+    override fun toggleKaraoke() {
+        g.settings.update { st -> st.copy(lyricsKaraoke = !st.lyricsKaraoke) }
+    }
+
     // ---- tools ----
 
     override fun setVolume(fraction: Float) {
@@ -678,6 +751,25 @@ class IslandCoordinator(
         refresh()
     }
 
+    override fun openSheet(sheet: ControlSheet) {
+        haptic()
+        toolsSheet = sheet
+        g.controls.sheetOpened(sheet)
+        refresh()
+    }
+
+    override fun closeSheet() {
+        toolsSheet = null
+        refresh()
+    }
+
+    override fun control(action: ControlAction) {
+        // Dragging a slider fires many of these; only the discrete switches get a tick.
+        if (action !is ControlAction.SetVolume && action !is ControlAction.SetBrightness) haptic()
+        // True means the action sent the person to another screen (an Android page, the Shizuku app), so the panel folds.
+        if (g.controls.perform(action)) collapse() else refresh()
+    }
+
     override fun toggleScreenRecording() {
         haptic()
         if (g.recorder.state.value.busy) {
@@ -714,19 +806,34 @@ class IslandCoordinator(
         refresh()
     }
 
-    override fun toggleCalculator() {
+    override fun toggleCalculator() = toggleFloating(FloatingKind.CALCULATOR)
+
+    override fun toggleFloating(kind: FloatingKind) {
         haptic()
         val s = settings()
         if (!s.floatingTools) {
             showNotice(context.getString(R.string.floating_off))
             return
         }
-        val wasOpen = g.floating.calculatorOpen.value
-        if (!g.floating.toggleCalculator(s)) {
+        val wasOpen = g.floating.isOpen(kind)
+        if (!g.floating.toggle(kind, s)) {
             showNotice(context.getString(R.string.floating_failed))
             return
         }
         if (!wasOpen) collapse() else refresh()
+    }
+
+    override fun quickClean() {
+        haptic()
+        if (g.junk.cleaning) {
+            showNotice("Already cleaning")
+            return
+        }
+        showNotice("Clearing app caches")
+        scope.launch {
+            val report = g.junk.quickCache()
+            showNotice(report.headline())
+        }
     }
 
     override fun openSystemApp(kind: SystemAppKind) {
@@ -744,27 +851,19 @@ class IslandCoordinator(
             if (IntentLauncher.start(context, intent)) collapse() else showNotice(context.getString(R.string.app_open_failed))
             return
         }
-        // "Open in a floating window" is a request to Android, and the answer is reported as it is.
-        val screen = window.screen.value
-        val density = context.resources.displayMetrics.density
-        val outcome = Freeform.launch(
-            context,
-            intent,
-            s.floatingWidthPct,
-            s.floatingHeightPct,
-            (screen.widthDp * density).roundToInt(),
-            (screen.heightDp * density).roundToInt(),
-        )
-        when (outcome) {
-            FreeformOutcome.FREEFORM_REQUESTED -> {
+        // "Open in a floating window" is a request. The answer is read back from Android and reported as it is.
+        if (openingApp) return
+        openingApp = true
+        scope.launch {
+            val bounds = g.freeform.nextBounds(s.floatingWidthPct, s.floatingHeightPct)
+            val report = g.freeform.open(packageName, bounds)
+            openingApp = false
+            if (report.result == FreeformResult.FAILED) {
+                showNotice(report.message)
+            } else {
                 collapse()
-                showNotice(context.getString(R.string.freeform_requested))
+                showNotice(report.message)
             }
-            FreeformOutcome.OPENED_NORMALLY -> {
-                collapse()
-                showNotice(context.getString(R.string.freeform_unsupported))
-            }
-            FreeformOutcome.FAILED -> showNotice(context.getString(R.string.app_open_failed))
         }
     }
 
@@ -873,6 +972,8 @@ class IslandCoordinator(
     }
 
     private companion object {
+        const val SWIPE_H_DP = 36f
+        const val SWIPE_V_DP = 24f
         const val EXPANDED_TOP_PADDING_DP = 16f
         const val REPOSITION_TIMEOUT_MS = 20_000L
 

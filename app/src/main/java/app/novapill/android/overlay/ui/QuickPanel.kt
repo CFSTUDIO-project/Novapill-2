@@ -1,8 +1,15 @@
 package app.novapill.android.overlay.ui
 
 import android.text.format.DateFormat
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.Crossfade
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -35,10 +42,14 @@ import app.novapill.android.core.StorageFormat
 import app.novapill.android.core.TimeFormat
 import app.novapill.android.core.TorchPending
 import app.novapill.android.core.TorchStatus
+import app.novapill.android.overlay.FloatingKind
 import app.novapill.android.overlay.IslandActions
 import app.novapill.android.overlay.IslandUi
 import app.novapill.android.settings.TempUnits
 import app.novapill.android.settings.TileKeys
+import app.novapill.android.system.ControlLogic
+import app.novapill.android.system.ControlSheet
+import app.novapill.android.system.FocusMode
 import app.novapill.android.ui.components.NovaIcon
 import app.novapill.android.ui.components.NovaIconView
 import app.novapill.android.ui.components.pressable
@@ -69,6 +80,35 @@ private val TILE_HEIGHT = 52.dp
 
 @Composable
 internal fun ToolsPanel(ui: IslandUi, accent: Color, actions: IslandActions, topPadDp: Float) {
+    val reduced = ui.reducedMotion
+    // A control sheet slides in over the panel like a page pushed onto a stack, and slides back out on "Back".
+    AnimatedContent(
+        targetState = ui.tools.sheet,
+        modifier = Modifier.fillMaxSize(),
+        transitionSpec = {
+            val opening = targetState != null
+            if (reduced) {
+                fadeIn(tween(80)) togetherWith fadeOut(tween(80))
+            } else if (opening) {
+                (slideInHorizontally(tween(300, easing = FastOutSlowInEasing)) { it / 6 } + fadeIn(tween(220, delayMillis = 50))) togetherWith
+                    (slideOutHorizontally(tween(240, easing = FastOutSlowInEasing)) { -it / 8 } + fadeOut(tween(140)))
+            } else {
+                (slideInHorizontally(tween(300, easing = FastOutSlowInEasing)) { -it / 8 } + fadeIn(tween(220, delayMillis = 50))) togetherWith
+                    (slideOutHorizontally(tween(240, easing = FastOutSlowInEasing)) { it / 6 } + fadeOut(tween(140)))
+            }
+        },
+        label = "quickSheet",
+    ) { sheet ->
+        if (sheet == null) {
+            QuickBody(ui, accent, actions, topPadDp)
+        } else {
+            ControlSheetPanel(ui, sheet, actions, topPadDp)
+        }
+    }
+}
+
+@Composable
+private fun QuickBody(ui: IslandUi, accent: Color, actions: IslandActions, topPadDp: Float) {
     val page = ui.tools.page
     Column(Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
         Spacer(Modifier.height(topPadDp.dp))
@@ -153,25 +193,26 @@ private fun WeatherChip(ui: IslandUi) {
     val fahrenheit = TempUnits.useFahrenheit(ui.settings.weatherUnit, Locale.getDefault().country)
     when (val w = ui.tools.weather) {
         is WeatherState.Ready -> {
-            val kind = WeatherCodes.kind(w.info.code, w.info.isDay)
             val tint = if (w.stale) NovaColors.Text3 else NovaColors.Text1
+            val spec = remember(w.info) { glyphFor(w.info) }
+            val clock = rememberFrameClock(ui.settings.weatherAnimated && !ui.reducedMotion, 50L)
             WeatherCell(
-                icon = weatherIcon(kind),
+                leading = { WeatherGlyph(spec.kind, spec.level, 30.dp, clock, dim = w.stale) },
                 tint = tint,
                 value = WeatherCodes.formatTemp(w.info.tempC, fahrenheit),
                 caption = weatherCaption(w.info.place, w.info.fetchedAtMs, w.stale, use24h),
             )
         }
-        WeatherState.Loading -> WeatherCell(NovaIcon.CLOUD, NovaColors.Text3, "…", "Updating")
-        is WeatherState.Unavailable -> WeatherCell(NovaIcon.CLOUD, NovaColors.Text4, "–", "No weather")
+        WeatherState.Loading -> WeatherCell({ NovaIconView(NovaIcon.CLOUD, NovaColors.Text3, size = 22.dp) }, NovaColors.Text3, "…", "Updating")
+        is WeatherState.Unavailable -> WeatherCell({ NovaIconView(NovaIcon.CLOUD, NovaColors.Text4, size = 22.dp) }, NovaColors.Text4, "–", "No weather")
         WeatherState.Idle -> Unit
     }
 }
 
 @Composable
-private fun WeatherCell(icon: NovaIcon, tint: Color, value: String, caption: String) {
+private fun WeatherCell(leading: @Composable () -> Unit, tint: Color, value: String, caption: String) {
     Row(verticalAlignment = Alignment.CenterVertically) {
-        NovaIconView(icon, tint, size = 22.dp)
+        leading()
         Spacer(Modifier.width(6.dp))
         Column(verticalArrangement = Arrangement.Center) {
             PillText(value, NovaType.NumberMid.copy(fontSize = 15.sp), color = tint)
@@ -314,17 +355,67 @@ private fun MorePage(ui: IslandUi, actions: IslandActions) {
     val s = ui.settings
     val t = ui.tools
     val tiles = buildList {
+        val c = t.controls
         if (s.tileVisible(TileKeys.INTERNET)) {
-            add(Tile(NovaIcon.WIFI, "Internet", "Internet panel", false, true) { actions.openSystemApp(SystemAppKind.INTERNET) })
+            val wifi = ControlLogic.wifiCaption(c.wifiEnabled, c.wifiBusy, c.wifiConnected, c.wifiSsid)
+            add(
+                Tile(
+                    icon = NovaIcon.WIFI,
+                    label = "Internet",
+                    description = "Internet, Wi-Fi $wifi, mobile data ${ControlLogic.mobileDataCaption(c.mobileData)}",
+                    active = !c.airplane && (c.wifiEnabled || c.mobileData == true),
+                    enabled = true,
+                ) { actions.openSheet(ControlSheet.INTERNET) },
+            )
         }
         if (s.tileVisible(TileKeys.VOLUME)) {
-            add(Tile(NovaIcon.VOLUME, "Volume", "Volume panel", false, true) { actions.openSystemApp(SystemAppKind.VOLUME) })
+            add(Tile(NovaIcon.VOLUME, "Volume", "Volume and sound mode", false, true) { actions.openSheet(ControlSheet.VOLUME) })
+        }
+        if (s.tileVisible(TileKeys.DISPLAY)) {
+            add(Tile(NovaIcon.SUN, "Display", "Brightness, screen timeout and dark mode", false, true) { actions.openSheet(ControlSheet.DISPLAY) })
+        }
+        if (s.tileVisible(TileKeys.BLUETOOTH)) {
+            add(
+                Tile(
+                    icon = NovaIcon.BLUETOOTH,
+                    label = "Bluetooth",
+                    description = "Bluetooth, ${ControlLogic.bluetoothCaption(c.bluetoothEnabled, c.bluetoothBusy)}",
+                    active = c.bluetoothEnabled,
+                    enabled = true,
+                ) { actions.openSheet(ControlSheet.BLUETOOTH) },
+            )
+        }
+        if (s.tileVisible(TileKeys.FOCUS)) {
+            add(
+                Tile(
+                    icon = NovaIcon.MOON,
+                    label = "Focus",
+                    description = "Focus mode, ${c.focus.label}",
+                    active = c.focus != FocusMode.OFF,
+                    enabled = true,
+                ) { actions.openSheet(ControlSheet.FOCUS) },
+            )
         }
         if (s.tileVisible(TileKeys.CAMERA)) {
             add(Tile(NovaIcon.CAMERA, "Camera", "Open camera", false, true) { actions.openSystemApp(SystemAppKind.CAMERA) })
         }
         if (s.tileVisible(TileKeys.CALCULATOR)) {
             add(Tile(NovaIcon.CALCULATOR, "Calculator", "Floating calculator", t.calculatorOpen, true) { actions.toggleCalculator() })
+        }
+        if (s.tileVisible(TileKeys.NOTES)) {
+            add(Tile(NovaIcon.NOTE, "Notes", "Floating notes", FloatingKind.NOTES in t.floatingOpen, true) { actions.toggleFloating(FloatingKind.NOTES) })
+        }
+        if (s.tileVisible(TileKeys.BROWSER)) {
+            add(Tile(NovaIcon.GLOBE, "Browser", "Floating browser", FloatingKind.BROWSER in t.floatingOpen, true) { actions.toggleFloating(FloatingKind.BROWSER) })
+        }
+        if (s.tileVisible(TileKeys.APPS)) {
+            add(Tile(NovaIcon.APPS, "Apps", "Open apps in floating windows", FloatingKind.LAUNCHER in t.floatingOpen, true) { actions.toggleFloating(FloatingKind.LAUNCHER) })
+        }
+        if (s.tileVisible(TileKeys.GAME)) {
+            add(Tile(NovaIcon.GAMEPAD, "Game", "Game HUD with real FPS", FloatingKind.GAME_HUD in t.floatingOpen, true) { actions.toggleFloating(FloatingKind.GAME_HUD) })
+        }
+        if (s.tileVisible(TileKeys.CLEANER)) {
+            add(Tile(NovaIcon.TRASH, "Clean", "Clear app caches", false, true) { actions.quickClean() })
         }
         if (s.tileVisible(TileKeys.SETTINGS)) {
             add(Tile(NovaIcon.SLIDERS, "Settings", "Android settings", false, true) { actions.openSystemApp(SystemAppKind.SETTINGS) })
@@ -349,12 +440,6 @@ private fun MorePage(ui: IslandUi, actions: IslandActions) {
             PillText("Every tool on this page is hidden in Settings.", NovaType.Caption, color = NovaColors.Text3, maxLines = 2)
         }
         for (row in tiles.chunked(3)) TileRow(row, columns = 3)
-        PillText(
-            "Internet and Volume open Android's own panels. Apps may not switch them directly.",
-            NovaType.Caption.copy(fontSize = 10.sp, lineHeight = 12.sp),
-            color = NovaColors.Text4,
-            maxLines = 2,
-        )
     }
 }
 

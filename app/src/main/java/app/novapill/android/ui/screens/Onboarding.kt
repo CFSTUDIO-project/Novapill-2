@@ -334,7 +334,7 @@ fun PermissionsScreen(resumeTick: Int, onboarding: Boolean, onDone: () -> Unit, 
         PermissionCard(
             number = "07",
             title = "Shizuku",
-            body = "Optional / Not required. NOVA PILL only detects whether Shizuku is installed and running. No feature depends on it.",
+            body = "Optional. With Shizuku running and allowed, the Internet, Bluetooth and Display sheets switch Wi-Fi, mobile data, Bluetooth and dark mode directly. Without it, those taps open Android's own pages.",
             required = false,
             enabled = snapshot.shizuku == ShizukuState.READY,
             statusText = when (snapshot.shizuku) {

@@ -2,13 +2,26 @@ package app.novapill.android
 
 import android.app.Application
 import android.content.Context
+import app.novapill.android.data.BrowserPrefs
+import app.novapill.android.data.NotesDb
 import app.novapill.android.data.SettingsRepository
 import app.novapill.android.lyrics.LyricsRepository
 import app.novapill.android.media.MediaMonitor
 import app.novapill.android.notif.NotificationHub
+import app.novapill.android.overlay.EdgeHud
 import app.novapill.android.overlay.FloatingManager
 import app.novapill.android.record.RecorderHub
+import app.novapill.android.shell.ShizukuShell
+import app.novapill.android.system.FreeformEngine
+import app.novapill.android.system.GameBoostEngine
+import app.novapill.android.system.GameMonitor
+import app.novapill.android.system.GameSession
+import app.novapill.android.system.JunkCleaner
+import app.novapill.android.system.JunkScanner
+import app.novapill.android.system.SystemControls
+import app.novapill.android.system.SystemEvents
 import app.novapill.android.system.SystemFlags
+import app.novapill.android.system.UpdateEngine
 import app.novapill.android.util.AppInfoCache
 import app.novapill.android.util.BatteryMonitor
 import app.novapill.android.util.CrashLog
@@ -83,8 +96,46 @@ object NovaGraph {
         private set
     lateinit var floating: FloatingManager
         private set
+    lateinit var edgeHud: EdgeHud
+        private set
+    lateinit var notes: NotesDb
+        private set
+    lateinit var browser: BrowserPrefs
+        private set
     lateinit var deviceStatus: DeviceStatusReader
         private set
+
+    /** The optional Shizuku link. Nothing in it runs until the island service starts it. */
+    val shizuku: ShizukuShell by lazy { ShizukuShell(app, diagnostics) }
+
+    /** Reads and changes volume, screen, radios and Do Not Disturb for the control sheets. Reads only while the Quick panel is open. */
+    val controls: SystemControls by lazy { SystemControls(app, shizuku, mainScope, diagnostics) }
+
+    /** Opens other apps in real floating windows (Shizuku) or asks Android the one public way. */
+    val freeform: FreeformEngine by lazy { FreeformEngine(app, shizuku, appInfo, diagnostics) }
+
+    /** The Game Boost meters (CPU, GPU, frame rate, temperature, memory). Runs only while something shows them. */
+    val gameMonitor: GameMonitor by lazy { GameMonitor(app, shizuku, appScope, diagnostics) }
+
+    /** What Game Boost changes on the phone, and how it is put back. */
+    val gameBoost: GameBoostEngine by lazy { GameBoostEngine(app, shizuku, diagnostics) }
+
+    /** Starts and ends Game Boost when a chosen game comes to the front. */
+    val gameSession: GameSession by lazy {
+        GameSession(app, settings, foreground, floating, gameMonitor, gameBoost, shizuku, mainScope, diagnostics)
+    }
+
+    /** Reads cache sizes and junk files. Never changes anything. */
+    val junkScanner: JunkScanner by lazy { JunkScanner(app, appInfo, diagnostics) }
+
+    /** The cleaner: looks for junk and clears it, for the Cleaner page and the Quick panel tile. */
+    val junk: JunkCleaner by lazy { JunkCleaner(app, shizuku, junkScanner, appScope, diagnostics) }
+
+    /** Announces charging, battery, sound-mode and Do Not Disturb changes through the pill while the island runs. */
+    val systemEvents: SystemEvents by lazy { SystemEvents(app, notifications, diagnostics) }
+
+    /** Looks for a newer release on GitHub, downloads it and hands it to Android's installer. Only talks to github.com. */
+    val updates: UpdateEngine by lazy { UpdateEngine(app, http, appScope, diagnostics) }
 
     private val _serviceStatus = MutableStateFlow(ServiceStatus.STOPPED)
     val serviceStatus: StateFlow<ServiceStatus> = _serviceStatus.asStateFlow()
@@ -122,6 +173,9 @@ object NovaGraph {
         foreground = ForegroundAppMonitor(application, settings, system)
         recorder = RecorderHub(application, mainScope, diagnostics)
         floating = FloatingManager(application, diagnostics)
+        edgeHud = EdgeHud(application, diagnostics)
+        notes = NotesDb(application)
+        browser = BrowserPrefs(application)
         deviceStatus = DeviceStatusReader(application, diagnostics)
     }
 }
