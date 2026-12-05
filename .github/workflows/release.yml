@@ -72,13 +72,14 @@ jobs:
       - name: Unit tests
         run: ./gradlew --no-daemon --stacktrace :app:testDebugUnitTest
 
+      # The release type: not debuggable (smoother animations), not shrunk, signed with the shared key in the repository.
       - name: Build the APK
-        run: ./gradlew --no-daemon --stacktrace :app:assembleDebug
+        run: ./gradlew --no-daemon --stacktrace :app:assembleRelease
 
       - name: Name the file
         id: apk
         run: |
-          SOURCE="$(ls app/build/outputs/apk/debug/*.apk | head -n 1)"
+          SOURCE="$(ls app/build/outputs/apk/release/*.apk | head -n 1)"
           TARGET="NOVA-PILL-${{ steps.version.outputs.version }}.apk"
           cp "$SOURCE" "$TARGET"
           echo "file=$TARGET" >> "$GITHUB_OUTPUT"

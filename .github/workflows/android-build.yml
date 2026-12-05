@@ -15,7 +15,7 @@ concurrency:
 
 jobs:
   build:
-    name: Build debug APK and run unit tests
+    name: Build APKs and run unit tests
     runs-on: ubuntu-latest
     timeout-minutes: 40
 
@@ -64,7 +64,22 @@ jobs:
             echo ""
             echo "Download it from the **Artifacts** section at the bottom of this run's page."
             echo "It is a debug build signed with the shared debug key stored in this repository, so each build installs over the one before it. That key is public; it does not prove who built the file."
+            echo ""
+            echo "A second artifact, **nova-pill-release-apk**, holds the same app built as a release (not debuggable, so animations run smoother). It uses the same key."
           } >> "$GITHUB_STEP_SUMMARY"
+
+      # The release type is what the GitHub releases ship, so it is built on every run too: a problem that only shows
+      # up there is found here, before a release is tagged.
+      - name: Build release APK
+        run: ./gradlew --no-daemon --stacktrace :app:assembleRelease
+
+      - name: Upload release APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: nova-pill-release-apk
+          path: app/build/outputs/apk/release/*.apk
+          if-no-files-found: error
+          retention-days: 30
 
       - name: Unit tests
         run: ./gradlew --no-daemon --stacktrace :app:testDebugUnitTest

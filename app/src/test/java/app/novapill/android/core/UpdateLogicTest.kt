@@ -103,6 +103,22 @@ class UpdateLogicTest {
     }
 
     @Test
+    fun aTestVersionIsAlwaysOfferedTheNextTestVersionAndTheFinalOne() {
+        val betas = listOf(release("v3.0.0-beta.1", pre = true), release("v3.0.0-beta.2", pre = true))
+        // On beta 1 the switch is off, and beta 2 is still offered.
+        val next = UpdateRules.evaluate(betas, v("3.0.0-beta.1"), false) as UpdateVerdict.Available
+        assertEquals(v("3.0.0-beta.2"), next.offer.version)
+        // Once beta 2 is installed there is nothing newer.
+        assertTrue(UpdateRules.evaluate(betas, v("3.0.0-beta.2"), false) is UpdateVerdict.UpToDate)
+        // The final release is offered to a test version.
+        val final = UpdateRules.evaluate(betas + release("v3.0.0"), v("3.0.0-beta.2"), false) as UpdateVerdict.Available
+        assertEquals(v("3.0.0"), final.offer.version)
+        // A normal install never sees test versions unless it asks for them.
+        assertTrue(UpdateRules.evaluate(betas, v("2.9.0"), false) is UpdateVerdict.UpToDate)
+        assertEquals(v("3.0.0-beta.2"), (UpdateRules.evaluate(betas, v("2.9.0"), true) as UpdateVerdict.Available).offer.version)
+    }
+
+    @Test
     fun onlyThisRepositorysDownloadsAreTrusted() {
         assertTrue(UpdateSource.isTrustedDownload(goodUrl))
         assertFalse(UpdateSource.isTrustedDownload("http://github.com/CFSTUDIO-project/Novapill-2/releases/download/v1/a.apk"))
@@ -219,6 +235,27 @@ class UpdateLogicTest {
         val fenced = ReleaseNotes.parse("```\nval a = 1\n```\nAfter")
         assertEquals(true, (fenced[0] as NoteBlock.Paragraph).spans.single().code)
         assertEquals("After", (fenced[1] as NoteBlock.Paragraph).spans.single().text)
+    }
+
+    @Test
+    fun theAppShowsOnlyThePartBetweenItsMarkers() {
+        val text = "Welcome, testers!\n\n${ReleaseNotes.APP_START}\n## New\n- First\n- Second\n${ReleaseNotes.APP_END}\n\n## Install\n1. Download"
+        val blocks = ReleaseNotes.parse(text)
+        assertEquals(listOf("New", "First", "Second"), blocks.map {
+            when (it) {
+                is NoteBlock.Heading -> it.text
+                is NoteBlock.Bullet -> it.spans.joinToString("") { span -> span.text }
+                is NoteBlock.Paragraph -> it.spans.joinToString("") { span -> span.text }
+            }
+        })
+        // Only a start marker: everything after it. Only an end marker: everything before it. Neither: everything.
+        assertEquals(2, ReleaseNotes.parse("Intro\n${ReleaseNotes.APP_START}\n- A\n- B").size)
+        assertEquals(1, ReleaseNotes.parse("- A\n${ReleaseNotes.APP_END}\n- B").size)
+        assertEquals(2, ReleaseNotes.parse("- A\n- B").size)
+        // An end marker that comes before the start marker is ignored.
+        assertEquals(1, ReleaseNotes.parse("${ReleaseNotes.APP_END}\n${ReleaseNotes.APP_START}\n- Only").size)
+        // GitHub hides the markers, and so does the app, whichever way they are written around.
+        assertTrue(ReleaseNotes.parse("${ReleaseNotes.APP_START}${ReleaseNotes.APP_END}").isEmpty())
     }
 
     // ---- numbers and words ----------------------------------------------------------------------

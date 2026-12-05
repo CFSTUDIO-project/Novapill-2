@@ -143,16 +143,19 @@ object UpdateRules {
 
     /**
      * Picks the newest installable release. Drafts, releases without an APK and files that GitHub does not serve for
-     * this repository are skipped; pre-releases only count when [includePre] is on.
+     * this repository are skipped; pre-releases only count when [includePre] is on or the installed version is
+     * itself a pre-release.
      */
     fun evaluate(releases: List<ReleaseEntry>, installed: AppVersion, includePre: Boolean): UpdateVerdict {
+        // Someone who installed a test version is always shown the next one, so they are not left behind on it.
+        val withPre = includePre || installed.isPreRelease
         var best: UpdateOffer? = null
         var latest: AppVersion? = null
         for (r in releases) {
             if (r.draft) continue
-            if (r.prerelease && !includePre) continue
+            if (r.prerelease && !withPre) continue
             val version = AppVersion.parse(r.tag) ?: continue
-            if (version.isPreRelease && !includePre) continue
+            if (version.isPreRelease && !withPre) continue
             val asset = r.assets.firstOrNull {
                 it.name.endsWith(".apk", ignoreCase = true) && it.sizeBytes > 0L && UpdateSource.isTrustedDownload(it.url)
             } ?: continue
@@ -227,6 +230,14 @@ object ReleaseNotes {
     const val MAX_BLOCKS = 80
     const val MAX_TEXT = 500
 
+    /**
+     * A release page may carry words for people on GitHub (a welcome, how to install, another language) around the
+     * part the app shows. Put the app's part between these two lines; GitHub hides them. Without them the whole text
+     * is shown.
+     */
+    const val APP_START = "<!-- app-notes:start -->"
+    const val APP_END = "<!-- app-notes:end -->"
+
     private val COMMENT = Regex("<!--.*?-->", RegexOption.DOT_MATCHES_ALL)
     private val RULE = Regex("^(?:-{3,}|\\*{3,}|_{3,})$")
     private val BULLET = Regex("^(?:[-*+]|\\d{1,3}[.)])\\s+(.+)$")
@@ -235,9 +246,17 @@ object ReleaseNotes {
     private val LINK = Regex("\\[([^\\]]+)]\\([^)]*\\)")
     private val TAG = Regex("<[^>]{1,80}>")
 
+    /** The part of a release text the app shows: what lies between [APP_START] and [APP_END], or all of it. */
+    fun forApp(markdown: String): String {
+        val start = markdown.indexOf(APP_START)
+        val from = if (start >= 0) start + APP_START.length else 0
+        val end = markdown.indexOf(APP_END, from)
+        return if (end >= 0) markdown.substring(from, end) else markdown.substring(from)
+    }
+
     fun parse(markdown: String?): List<NoteBlock> {
         if (markdown.isNullOrBlank()) return emptyList()
-        val cleaned = markdown.replace("\r\n", "\n").replace('\r', '\n').replace(COMMENT, "")
+        val cleaned = forApp(markdown).replace("\r\n", "\n").replace('\r', '\n').replace(COMMENT, "")
         val blocks = ArrayList<NoteBlock>()
         val paragraph = StringBuilder()
         fun flush() {

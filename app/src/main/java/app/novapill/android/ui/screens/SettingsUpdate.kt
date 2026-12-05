@@ -323,6 +323,9 @@ internal fun UpdatePage(nav: SettingsNav) {
             onChange = { on -> save { it.copy(includePreReleases = on) } },
             subtitle = "Also offer test versions. They can be less stable.",
         )
+        if (AppVersion.parse(BuildConfig.VERSION_NAME)?.isPreRelease == true) {
+            Note("You are using a test version, so newer test versions are always offered, whatever this switch says.")
+        }
 
         SectionLabel("This app")
         InfoRow("Installed version", "${BuildConfig.VERSION_NAME} (build ${BuildConfig.VERSION_CODE})")

@@ -15,7 +15,7 @@ android {
         minSdk = 26
         targetSdk = 36
         versionCode = 3
-        versionName = "3.0.0"
+        versionName = "3.0.0-beta.1"
     }
 
     signingConfigs {
@@ -36,8 +36,13 @@ android {
             isMinifyEnabled = false
         }
         release {
-            // Left unsigned on purpose: a release key is a secret and does not belong in this repository.
+            // The release type is what the GitHub releases ship. It is not debuggable, which makes Compose animations
+            // noticeably smoother than in the debug type, and nothing is shrunk or renamed, so nothing can break at
+            // run time. It is signed with the same shared key as the debug type, so either one installs over the other.
+            // That key is public. A build for a store needs a key of your own, kept out of this repository.
             isMinifyEnabled = false
+            isShrinkResources = false
+            signingConfig = signingConfigs.getByName("debug")
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
         }
     }
@@ -64,6 +69,8 @@ android {
 
     lint {
         abortOnError = false
+        // The CI lint run reads the debug type; the release build does not stop to run the "vital" subset again.
+        checkReleaseBuilds = false
     }
 }
 

@@ -179,6 +179,9 @@ private fun Fact(title: String, body: String) {
 // J. About & Debug
 // -------------------------------------------------------------------------------------------------
 
+/** How much of the newest crash log is shown on screen; sharing sends all of it. */
+private const val CRASH_PREVIEW_CHARS = 1800
+
 @Composable
 internal fun AboutPage(nav: SettingsNav) {
     val context = LocalContext.current
@@ -192,6 +195,7 @@ internal fun AboutPage(nav: SettingsNav) {
     val powerSave by NovaGraph.system.powerSave.collectAsState()
     val p = remember(nav.resumeTick, refresh) { Permissions.snapshot(context) }
     val metrics = context.resources.displayMetrics
+    val crashText = remember(refresh, nav.resumeTick) { NovaGraph.crashLog.read() }
 
     val lines: List<Pair<String, String>> = remember(
         refresh,
@@ -263,6 +267,44 @@ internal fun AboutPage(nav: SettingsNav) {
                 "The report holds versions, permission states and error classes only. It never contains notification text, song titles, lyrics or contact names.",
                 style = NovaType.Caption.copy(fontSize = 12.sp, lineHeight = 17.sp),
             )
+        }
+
+        SectionLabel("Crash log")
+        if (crashText.isBlank()) {
+            Note("No crash recorded. If the app ever stops by itself, the cause is written here. It stays on this phone until you share it.")
+        } else {
+            NText(
+                crashText.takeLast(CRASH_PREVIEW_CHARS),
+                Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 10.dp),
+                NovaType.Mono.copy(fontSize = 11.sp, lineHeight = 15.sp),
+            )
+            Column(Modifier.padding(horizontal = 20.dp, vertical = 10.dp)) {
+                AppButton(
+                    "Share crash log",
+                    {
+                        val send = Intent(Intent.ACTION_SEND)
+                            .setType("text/plain")
+                            .putExtra(Intent.EXTRA_SUBJECT, "NOVA PILL crash log")
+                            .putExtra(Intent.EXTRA_TEXT, "NOVA PILL ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})\n\n$crashText")
+                        IntentLauncher.start(context, Intent.createChooser(send, "Share crash log"))
+                    },
+                    Modifier.fillMaxWidth(),
+                    ButtonKind.PRIMARY,
+                    height = 48.dp,
+                )
+                Gap(10)
+                AppButton(
+                    "Clear crash log",
+                    {
+                        NovaGraph.crashLog.clear()
+                        refresh++
+                    },
+                    Modifier.fillMaxWidth(),
+                    ButtonKind.SECONDARY,
+                    height = 48.dp,
+                )
+            }
+            Note("It holds the error's name and message and where in the code it happened, never what was on screen. Read it before you share it.")
         }
 
         SectionLabel("Credits")
