@@ -1,5 +1,40 @@
 # Changelog
 
+## 3.0.0-beta.1 (2026-12-05, pre-release)
+
+The first test build of V3. Version code 3. Settings schema 3; settings saved by 1.0 and 2.0 migrate automatically. Published as a GitHub pre-release; it has been built and unit-tested on GitHub Actions but not yet run on a phone.
+
+### Added
+- Updates page: checks this repository's GitHub releases, shows the release notes, downloads the APK with a progress screen, verifies it (size, checksum, package, version code, signing key) and hands it to Android's installer. The button is grey when you are up to date. A test version is always offered newer test versions.
+- Music card and lyrics card redesigned, a compact music pill that shows the current line, a glow and border in the track's colour, blurred cover backgrounds (all adjustable or off).
+- Karaoke lyrics [Beta]: the current line lights up letter by letter with a soft glow. Exact for lyric files with word timing, an estimate for line timing. On or off in Settings and in the lyrics view.
+- Island or Notch shape, and the Notch switches on by itself in landscape.
+- Real weather art for the idle pill: clouds, sun, rain, heavy rain, snow, storms.
+- Control sheets drawn by NOVA PILL for Volume, Display, Internet, Bluetooth and Focus, and a Shizuku shell engine for the direct switches.
+- Floating Notes (SQLite), floating Browser (WebView) and an Apps window with real freeform windows (Shizuku), all on one shared window frame.
+- Game Boost: frame rate, CPU, GPU, memory and temperature meters, a game HUD, and a boost that sets Game Mode and the refresh rate and then puts them back.
+- Cleaner: app caches and junk files with real sizes, with a confirmation before anything is deleted for good.
+- Edge controls: a volume and brightness bar that slides out of the screen edge.
+- Phone events in the pill: charger, full battery, low battery (20, 10, 5 percent), sound mode, Do Not Disturb.
+- About & Debug shows, shares and clears the crash log.
+- Settings: Style & effects, Edge controls, Game Boost, Cleaner and Updates (18 sections in all).
+- Release process: the workflow *Publish release* builds the release APK from a tag and publishes it, pre-release when the version has a hyphen; release notes in `docs/release-notes/`; a release page can carry words for people on GitHub around the part the app shows. See `docs/RELEASING.md`.
+- CI builds the release APK on every run (`nova-pill-release-apk`) next to the debug APK.
+
+### Changed
+- Opening and closing the pill was rebuilt: size, corner and position are animated in layout and draw instead of composition, opening uses a soft spring and closing a critically damped one, the content appears once the pill is large enough, and the window shrinks only after the motion has settled.
+- Releases ship the release type (not debuggable) instead of the debug type. It is signed with the same shared key, so either type installs over the other.
+- All builds are signed with one shared key kept in the repository (`app/debug.keystore`), so each build installs over the previous one. A build from before 3.0.0-beta.1, signed with a random key, has to be uninstalled once.
+- Unit tests grew from 188 to 409 (logic only).
+
+### Fixed
+- The floating calculator crash and the compact Tools card.
+- The pill jumping sideways when it closed: the overlay window is now a fixed frame and the pill is placed inside it, with a separate touch catcher for the collapsed pill.
+- Build: the Updates page no longer uses `AnimatedVisibility` in a `ColumnScope` (the push run for that commit failed and was fixed in the next one).
+
+### Not supported
+- Recording device (internal) audio.
+
 ## 2.0.0 (2026-11-27)
 
 Version code 2. Settings schema 2; settings saved by 1.0 migrate automatically.

@@ -69,7 +69,7 @@ Versi 3.0.0, version code 3, skema pengaturan 3. Pengaturan dari 1.0 dan 2.0 dim
 
 **Kontrol tepi layar.** Bar tipis keluar dari tepi layar; geser untuk mengubah volume atau kecerahan. Pilih sisi dan tingginya. Mengubah kecerahan butuh izin *Ubah pengaturan sistem* yang kamu beri sendiri di Android.
 
-**Updates.** Halaman ini bertanya ke rilis GitHub repositori ini (hanya repositori ini) soal versi yang lebih baru. Bila ada, ia menampilkan catatan rilis, ukuran, dan tanggal, plus tombol **Install**. Install mengunduh APK dengan layar progres, memeriksa ukuran, checksum SHA-256 bila GitHub mencantumkannya, nama paket, bahwa version code tidak lebih lama dari yang terpasang, dan bahwa ditandatangani dengan kunci yang sama, lalu menyerahkannya ke pemasang Android. Android tetap meminta konfirmasi setiap pemasangan dan pengaturanmu tetap ada. Tombol abu-abu saat sudah terbaru. Cek saat aplikasi dibuka berjalan paling banyak dua kali sehari dan bisa dimatikan. Versi uji coba selalu ditawari versi uji berikutnya; pemasangan lain bisa ikut lewat *Include pre-releases*.
+**Updates.** Halaman ini bertanya ke rilis GitHub repositori ini (hanya repositori ini) soal versi yang lebih baru. Bila ada, ia menampilkan catatan rilis, ukuran, dan tanggal, plus tombol **Install now**. Tombol itu mengunduh APK dengan layar progres, memeriksa ukuran, checksum SHA-256 bila GitHub mencantumkannya, nama paket, bahwa version code tidak lebih lama dari yang terpasang, dan bahwa ditandatangani dengan kunci yang sama, lalu menyerahkannya ke pemasang Android. Android tetap meminta konfirmasi setiap pemasangan dan pengaturanmu tetap ada. Tombol abu-abu saat sudah terbaru. Cek saat aplikasi dibuka berjalan paling banyak dua kali sehari dan bisa dimatikan. Versi uji coba selalu ditawari versi uji berikutnya; pemasangan lain bisa ikut lewat *Include pre-releases*.
 
 **Senter.** Status senter dilacak per kamera yang punya flash, dalam lima keadaan: *tidak ada flash, tidak diketahui, mati, nyala, sibuk*. Tekanan mengirim permintaan dan ditandai *pending*; tile menulis On atau Off hanya setelah layanan kamera melaporkannya. Bila tidak ada laporan dalam 1,8 detik, tile menampilkan "belum terkonfirmasi". Pada Android 13 ke atas ada slider kekuatan bila perangkat mendukung. (Ini menggantikan perilaku 1.0 yang menulis "On" tetap.)
 
@@ -140,7 +140,7 @@ Persetujuan tangkap layar milik sistem terpisah dan ditanyakan setiap kali merek
 2. Ia menyiapkan JDK 17, Android SDK, dan Gradle, membangun APK debug (`:app:assembleDebug`) dan APK release (`:app:assembleRelease`), menjalankan unit test (`:app:testDebugUnitTest`) dan Android Lint, lalu mengunggah APK sebagai artefak **`nova-pill-debug-apk`** dan **`nova-pill-release-apk`** beserta laporan tes dan lint.
 3. Kedua APK ditandatangani dengan satu kunci bersama yang disimpan di repositori (`app/debug.keystore`), jadi setiap build menimpa build sebelumnya. Kunci itu publik dan tidak membuktikan siapa yang membuat file; tidak ada rahasia yang dibutuhkan atau disimpan. Tipe release tidak bisa di-debug sehingga animasi terasa lebih mulus; tidak ada yang diciutkan atau diganti namanya.
 
-Terakhir diverifikasi di GitHub Actions: commit `269a59d` (2026-12-05), kedua run hijau: APK debug jadi dan unit test lulus. APK release dan workflow rilis diuji oleh run berikutnya; lihat tab Actions.
+Terakhir diverifikasi di GitHub Actions: commit `037c119` (2026-12-05), kedua run hijau: APK debug dan APK release jadi, unit test lulus, dan Android Lint selesai. Workflow rilis (tag, build, terbit) pertama kali berjalan dengan tag 3.0.0-beta.1; lihat tab Actions.
 
 ## Rilis dan pembaruan
 
@@ -159,7 +159,7 @@ Label: **SELESAI & TERVERIFIKASI**, **DIIMPLEMENTASIKAN, MENUNGGU UJI DI PERANGK
 
 | Area | Status |
 |---|---|
-| Build Gradle seluruh aplikasi dan unit test di GitHub Actions | SELESAI & TERVERIFIKASI (commit `269a59d`) |
+| Build Gradle seluruh aplikasi dan unit test di GitHub Actions | SELESAI & TERVERIFIKASI (commit `037c119`) |
 | State machine pulau dan prioritas kartu, codec pengaturan dan migrasi | SELESAI & TERVERIFIKASI (hanya logikanya) |
 | Gerak buka dan tutup | DIIMPLEMENTASIKAN, MENUNGGU UJI (matematika pegas diuji) |
 | Kartu musik dan lirik, pil musik ringkas | DIIMPLEMENTASIKAN, MENUNGGU UJI |

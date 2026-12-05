@@ -136,7 +136,7 @@ A slim bar slides out of the screen edge. Drag it to change the volume or the br
 
 <sub>Settings, Updates.</sub>
 
-The page asks this repository's GitHub releases (and only this repository) for a newer version. If there is one, it shows the release notes, the size and the date, and an **Install** button. Install downloads the APK with a progress screen, checks its size, its SHA-256 checksum where GitHub lists one, its package name, that its version code is not older than the installed one and that it is signed with the same key as the installed app, and then hands it to Android's own installer. Android still asks you to confirm every install, and your settings stay. The button is grey when you are up to date. A check on opening the app runs at most twice a day and can be switched off. A test version of the app is always offered newer test versions; other installs can opt in with *Include pre-releases*.
+The page asks this repository's GitHub releases (and only this repository) for a newer version. If there is one, it shows the release notes, the size and the date, and an **Install now** button. It downloads the APK with a progress screen, checks its size, its SHA-256 checksum where GitHub lists one, its package name, that its version code is not older than the installed one and that it is signed with the same key as the installed app, and then hands it to Android's own installer. Android still asks you to confirm every install, and your settings stay. The button is grey when you are up to date. A check on opening the app runs at most twice a day and can be switched off. A test version of the app is always offered newer test versions; other installs can opt in with *Include pre-releases*.
 
 ### Flashlight
 
@@ -256,7 +256,7 @@ The commands run on your phone only, and only when you press something.
 2. It sets up JDK 17, the Android SDK and Gradle, builds the debug APK (`:app:assembleDebug`) and the release APK (`:app:assembleRelease`), runs the unit tests (`:app:testDebugUnitTest`) and Android Lint, and uploads the APKs as the artifacts **`nova-pill-debug-apk`** and **`nova-pill-release-apk`**, plus the test and lint reports.
 3. Both APKs are signed with one shared key kept in the repository (`app/debug.keystore`), so every build installs over the previous one. The key is public and proves nothing about who built the file; no secret is needed or stored. The release type is not debuggable, which is noticeably smoother for animations; nothing is shrunk or renamed.
 
-Last verified on GitHub Actions: commit `269a59d` (2026-12-05), both runs green: the debug APK was built and the unit tests passed. The release APK and the release workflow are exercised by the next run, see the Actions tab.
+Last verified on GitHub Actions: commit `037c119` (2026-12-05), both runs green: the debug APK and the release APK were built, the unit tests passed and Android Lint finished. The release workflow (tag, build, publish) runs for the first time with the 3.0.0-beta.1 tag, see the Actions tab.
 
 Local build: install JDK 17 and the Android SDK (API 36), open the project folder in Android Studio or run `./gradlew :app:assembleDebug`. The APK ends up in `app/build/outputs/apk/debug/`.
 
@@ -277,7 +277,7 @@ Labels used: **DONE & VERIFIED**, **IMPLEMENTED, DEVICE TEST PENDING**, **PARTIA
 
 | Area | Status | Unit-tested logic |
 |---|---|---|
-| Gradle build of the whole app plus unit tests on GitHub Actions | DONE & VERIFIED (commit `269a59d`) | the whole suite |
+| Gradle build of the whole app plus unit tests on GitHub Actions | DONE & VERIFIED (commit `037c119`) | the whole suite |
 | Island state machine and card priority | DONE & VERIFIED (logic only) | yes |
 | Settings codec and migrations 1 and 2 to 3 | DONE & VERIFIED (logic only) | yes |
 | Open and close motion (springs, reveal, window shrink) | IMPLEMENTED, DEVICE TEST PENDING | spring maths: yes |
