@@ -39,9 +39,9 @@ Laporan ini mengikuti format laporan V2. Satu hal harus jelas sejak awal: **lapi
 | Fitur Updates dengan layar loading dan tombol abu-abu | Step 13 | IMPLEMENTED, DEVICE TEST PENDING |
 | Ide lain bergaya Dynamic Island | Peristiwa HP (step 14) | IMPLEMENTED, DEVICE TEST PENDING |
 | Lirik karaoke ON/OFF dengan label [Beta] | Step 15 | IMPLEMENTED, DEVICE TEST PENDING (perkiraan untuk file berwaktu per baris) |
-| Pre-release agar bisa diunduh langsung | Step 16 dan 18: workflow, catatan, APK release di CI | BELUM TERBIT (tag ditolak sesi; lihat bagian 7) |
+| Pre-release agar bisa diunduh langsung | Step 16 dan 18: workflow, catatan, APK release | TERBIT 2026-12-06 (bagian 7); APK-nya belum dipasang di HP, DEVICE TEST PENDING |
 | Buka dan tutup lebih mulus lagi | Step 15 | IMPLEMENTED, DEVICE TEST PENDING |
-| Teks pre-release agar orang tahu | `docs/release-notes/3.0.0-beta.1.md` (Inggris dan Indonesia) | SELESAI DITULIS; akan tampil begitu rilis terbit |
+| Teks pre-release agar orang tahu | `docs/release-notes/3.0.0-beta.1.md` (Inggris dan Indonesia) | TERBIT bersama rilis (8.166 karakter) |
 
 ## 3. RIWAYAT COMMIT (cabang `v3`, dari `main` di `6730da1`)
 
@@ -66,8 +66,10 @@ Laporan ini mengikuti format laporan V2. Satu hal harus jelas sejak awal: **lapi
 | `79ab88f` | 2026-12-04 | Step 14: peristiwa HP di pil |
 | `269a59d` | 2026-12-05 | Step 15: karaoke [Beta] dan buka/tutup lebih mulus |
 | `037c119` | 2026-12-05 | Step 16: persiapan pre-release 3.0.0-beta.1 |
+| `51e7242` | 2026-12-05 | Step 17: dokumen (CHANGELOG, panduan rilis, checklist uji, laporan V3) |
+| `d487f11` | 2026-12-05 | Step 18: workflow rilis menerima rilis buatan tangan; status pre-release dijujurkan. **Tag `v3.0.0-beta.1` menunjuk commit ini.** |
 
-Seluruhnya sekitar 126 file berubah, 19.105 baris ditambah dan 838 dihapus dibandingkan `main`.
+Sampai step 18, 20 commit di PR #2: 128 file berubah, 19.078 baris ditambah dan 694 dihapus dibandingkan `main` (`6730da1`). Step 19 hanya mencatat hasil rilis di dokumen.
 
 ## 4. ANIMASI BUKA DAN TUTUP
 
@@ -107,14 +109,14 @@ Seluruhnya sekitar 126 file berubah, 19.105 baris ditambah dan 838 dihapus diban
 - **Kunci tanda tangan:** semua build ditandatangani dengan `app/debug.keystore` yang disimpan di repositori, jadi setiap build menimpa build sebelumnya. Kunci ini publik dan tidak membuktikan siapa pembuat file. Build dari sebelum 3.0.0-beta.1 memakai kunci acak dan harus dihapus sekali.
 - **Tipe release:** rilis GitHub memakai tipe `release` (tidak bisa di-debug, tanpa penciutan), yang jauh lebih mulus untuk animasi Compose daripada tipe debug, ditandatangani dengan kunci bersama yang sama. CI membangunnya di setiap run (`nova-pill-release-apk`).
 - **Workflow `Publish release`:** dijalankan oleh tag `vX.Y.Z[-label.N]`, memeriksa tag sama dengan `versionName`, menjalankan unit test, membangun APK release, menamainya `NOVA-PILL-<versi>.apk`, dan membuat rilis dengan catatan dari `docs/release-notes/<versi>.md`; versi dengan tanda hubung terbit sebagai pre-release. Panduannya di `docs/RELEASING.md`.
-- **Pre-release 3.0.0-beta.1: belum terbit.** Semua bahannya siap: versi `3.0.0-beta.1` (versionCode 3), catatan dua bahasa di `docs/release-notes/3.0.0-beta.1.md`, dan build release yang sudah hijau di CI. Yang kurang hanya tag `v3.0.0-beta.1`: sesi tempat saya bekerja menolak push tag (HTTP 403, cabang `v3` bisa dipush), dan karena itu penolakan kebijakan, saya tidak mencari jalan memutar. Cara menerbitkannya ada di `docs/RELEASING.md` (langkah 4): buat rilis di halaman Releases GitHub dengan tag baru `v3.0.0-beta.1` pada cabang `v3`, atau gabungkan PR #2 lalu jalankan *Publish release* dari tab Actions. Setelah tag ada, workflow membangun APK, melampirkannya sebagai `NOVA-PILL-3.0.0-beta.1.apk`, mengisi catatan yang kosong, dan menandainya sebagai pre-release. Logika langkah publikasinya diuji dengan `gh` tiruan untuk empat keadaan (rilis belum ada, rilis buatan tangan yang kosong, rilis dengan teks sendiri, teks hanya spasi), tetapi **workflow ini belum pernah berjalan sungguhan**.
+- **Pre-release 3.0.0-beta.1: TERBIT (2026-12-06 07:21 WIB)**, <https://github.com/CFSTUDIO-project/Novapill-2/releases/tag/v3.0.0-beta.1>. Sesi tempat saya bekerja menolak push tag (HTTP 403; cabang `v3` bisa dipush), dan karena itu penolakan kebijakan, saya tidak mencari jalan memutar. Pemilik repo membuat rilisnya sendiri di halaman Releases. Percobaan pertama salah target: tag terbuat di `main` (`6730da1`) yang belum punya workflow, jadi tidak ada yang berjalan; rilis dan tag dihapus. Percobaan kedua memakai Target `v3`: tag menunjuk `d487f11`, workflow *Publish release* berjalan otomatis (run 47587284759, sekitar 3,5 menit, sukses): menjalankan unit test, membangun APK release, lalu menambahkan `NOVA-PILL-3.0.0-beta.1.apk` (8.167.074 byte, sha256 `ff42b56a…80c6` menurut GitHub), mengisi deskripsi yang dikosongkan dengan catatan dua bahasa (8.166 karakter), dan menjaga label pre-release. Ini sekaligus uji sungguhan pertama untuk cabang "rilis sudah ada" di workflow. **Belum diuji:** memasang APK itu di HP, dan alur pembaruan dalam aplikasi (butuh beta.2 dengan versionCode lebih tinggi).
 
 ## 8. PENGUJIAN
 
 **Dijalankan:**
 - 409 unit test logika murni lokal (kompilasi `kotlinc` + JUnit lewat skrip lokal): hasil OK. Cakupan: codec pengaturan dan migrasi, state machine, layout, matematika gerak (simulasi pegas), torch tracker, state machine perekam, kalkulator, geometri jendela, teks, filter dan dedup notifikasi, parser lirik, sinkron, karaoke, dan pencocok lagu, timer, JSON, kode cuaca, rute, perintah shell dan hasilnya, parser FPS, CPU, GPU, dan Wi-Fi, aturan Cleaner, logika Notes dan Browser, meter game, peristiwa HP, aturan pembaruan dan pembaca catatan rilis. Total 38 file tes; `PeekTimerTest` hanya berjalan di CI karena butuh `kotlinx-coroutines-test`.
 - Pemeriksaan statis lokal (impor, simbol proyek, pemanggilan konstruktor, resource): hanya sisa positif palsu yang sudah dikenal (`BuildConfig` dan `R` yang dibuat saat build).
-- Build GitHub Actions: step 14 (commit `79ab88f`, run push 47327589115 dan PR 47327598246), step 15 (commit `269a59d`, run push 47504843983 dan PR 47504848030), semuanya hijau: `:app:assembleDebug`, `:app:testDebugUnitTest`, Android Lint. Step 16 (commit `037c119`, run push 47531117822 dan PR 47531122548): hijau, termasuk langkah baru *Build release APK* (pertama kali varian release dikompilasi), *Upload release APK*, unit test, dan Android Lint.
+- Build GitHub Actions: step 14 (commit `79ab88f`, run push 47327589115 dan PR 47327598246), step 15 (commit `269a59d`, run push 47504843983 dan PR 47504848030), semuanya hijau: `:app:assembleDebug`, `:app:testDebugUnitTest`, Android Lint. Step 16 (commit `037c119`, run push 47531117822 dan PR 47531122548): hijau, termasuk langkah baru *Build release APK* (pertama kali varian release dikompilasi), *Upload release APK*, unit test, dan Android Lint. Step 17 (`51e7242`, run 47531759484 dan 47531763755) dan step 18 (`d487f11`, run 47585169848 dan 47585172843): hijau. Workflow *Publish release* pada tag `v3.0.0-beta.1` (run 47587284759): sukses dan menerbitkan rilis.
 - Run yang pernah gagal dan sudah diperbaiki: kompilasi halaman Updates gagal karena `AnimatedVisibility` di dalam `ColumnScope` (run 47270960896; diganti alpha biasa di `84e22b9`); beberapa kesalahan nama kecil (`Permissions.canInstall` menjadi `canInstallApps`, bentrok nama kelas privat `Tone` menjadi `ButtonTone`) ditemukan dan diperbaiki oleh CI.
 
 **Tidak dijalankan:**
@@ -130,6 +132,7 @@ Seluruhnya sekitar 126 file berubah, 19.105 baris ditambah dan 838 dihapus diban
 - Karaoke adalah perkiraan untuk file lirik berwaktu per baris.
 - FPS, CPU, GPU, saklar langsung jaringan dan Bluetooth, jendela aplikasi freeform sungguhan, dan pembersihan cache aplikasi lain butuh Shizuku; freeform juga bergantung perangkat.
 - Kunci tanda tangan bersama itu publik. Build dengan kunci lain tidak bisa dipasang di atasnya.
+- Sesi kerja saya hanya bisa mendorong cabang: push tag ditolak (HTTP 403) dan unduhan artefak Actions diblokir. Karena itu rilis dibuat oleh pemilik repo di halaman Releases, dan saya tidak bisa mengirim APK-nya lewat chat.
 - Repositori belum punya file `LICENSE`; sampai pemilik memilih lisensi, semua hak dilindungi.
 
 ## 10. STATUS AKHIR PER FITUR
@@ -156,8 +159,8 @@ Seluruhnya sekitar 126 file berubah, 19.105 baris ditambah dan 838 dihapus diban
 | Crash log di About & Debug | IMPLEMENTED, DEVICE TEST PENDING |
 | Flashlight, perekam layar, kalkulator, fitur lama 1.0 dan 2.0 | IMPLEMENTED, DEVICE TEST PENDING (uji ulang) |
 | Audio internal perekam | NOT SUPPORTED |
-| Workflow rilis | IMPLEMENTED, belum pernah dijalankan (menunggu tag) |
-| Pre-release 3.0.0-beta.1 di halaman Releases | BELUM TERBIT: push tag ditolak sesi; langkah manual di `docs/RELEASING.md` |
+| Workflow rilis | DONE & VERIFIED (run 47587284759 sukses dan menerbitkan rilis) |
+| Pre-release 3.0.0-beta.1 di halaman Releases | DONE & VERIFIED sebagai rilis (APK, catatan, label); memasang APK-nya di HP: DEVICE TEST PENDING |
 
 Tidak ada fitur yang diberi label DONE & VERIFIED hanya karena tampilannya atau karena berhasil dikompilasi; label itu di tabel ini hanya dipakai untuk logika yang dijalankan unit test dan untuk build di CI.
 

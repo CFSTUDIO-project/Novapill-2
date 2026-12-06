@@ -1,6 +1,6 @@
 # Changelog
 
-## 3.0.0-beta.1 (2026-12-05, pre-release)
+## 3.0.0-beta.1 (2026-12-06, pre-release)
 
 The first test build of V3. Version code 3. Settings schema 3; settings saved by 1.0 and 2.0 migrate automatically. Published as a GitHub pre-release; it has been built and unit-tested on GitHub Actions but not yet run on a phone.
 

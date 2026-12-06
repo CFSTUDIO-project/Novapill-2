@@ -61,6 +61,7 @@ Two things follow from this:
 - **"The tag says X but versionName is Y."** Change one of them, delete the wrong tag (`git push origin :refs/tags/v3.0.0-beta.2`) and tag again.
 - **The workflow fails in the unit tests or the build.** No release is created. Fix the code, push, and tag again (delete the old tag first, as above).
 - **The release exists but the file is wrong.** Run the workflow again for the same tag; it replaces the APK and keeps the notes. Edit the notes on the release page if needed.
+- **The release page shows an old commit and no APK appears.** The tag was made on the default branch, which does not hold the workflow, so nothing ran. Delete the release, delete the tag on the *Tags* page, and create the release again with *Target* set to the branch you built. The *Target* button only shows for a **new** tag: if the form says "Existing tag", delete that tag first. For a version with a hyphen choose the *Pre-release* label. When it works, the release page shows the commit you built and, a few minutes later, the APK.
 - **`git push` of the tag is refused (HTTP 403).** The environment you push from does not allow tag pushes. Make the release on the GitHub web page as described in step 4; the tag is created there.
 - **The Updates page says "This release is older than your app".** The new APK has a lower `versionCode` than the installed app. Raise it and publish again.
 - **People on a build with another signing key see "Signed with a different key".** They have to uninstall once; the page tells them how.
