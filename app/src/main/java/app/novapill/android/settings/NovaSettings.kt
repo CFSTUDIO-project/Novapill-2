@@ -41,6 +41,15 @@ enum class TempUnit { AUTO, CELSIUS, FAHRENHEIT }
 /** Screen recorder resolution: the short side of the video, the long side follows the screen's aspect. */
 enum class RecQuality(val shortSide: Int) { P720(720), P1080(1080) }
 
+/** Floating camera: shape of the photo and of the preview. */
+enum class CamAspect { R4_3, R16_9 }
+
+/** Floating camera: FAST takes the picture as soon as possible, BEST waits for the sharpest one. */
+enum class CamPhotoQuality { FAST, BEST }
+
+/** Floating camera: the video size. The camera falls back to the nearest lower size it supports. */
+enum class CamVideoQuality { SD, HD, FHD, UHD }
+
 /** Keys of the tiles in the quick panel (stable strings, stored in settings). */
 object TileKeys {
     const val FLASH = "flash"
@@ -63,9 +72,10 @@ object TileKeys {
     const val APPS = "apps"
     const val GAME = "game"
     const val CLEANER = "cleaner"
+    const val MIC_TEST = "mic_test"
     val ALL: Set<String> = setOf(
         FLASH, STOPWATCH, RECORD, ALARMS, CALENDAR, PHONE, INTERNET, VOLUME, CAMERA, CALCULATOR, SETTINGS, MANUAL_TIMER, NOTES, BROWSER,
-        DISPLAY, BLUETOOTH, FOCUS, APPS, GAME, CLEANER,
+        DISPLAY, BLUETOOTH, FOCUS, APPS, GAME, CLEANER, MIC_TEST,
     )
 }
 
@@ -156,9 +166,23 @@ data class NovaSettings(
     val recordResetOnStop: Boolean = true,
     val recQuality: RecQuality = RecQuality.P720,
     val recFps: Int = 30,
+    /** "Rekam suara": record the microphone. With "Rekam perangkat" it is the sound of the video, alone it is an audio file. */
     val recMic: Boolean = false,
+    /** "Rekam perangkat": record the screen. */
+    val recDevice: Boolean = true,
     val recCountdownSec: Int = 3,
     val recHidePill: Boolean = false,
+
+    // Floating camera
+    val camAspect: CamAspect = CamAspect.R4_3,
+    val camPhotoQuality: CamPhotoQuality = CamPhotoQuality.BEST,
+    val camVideoQuality: CamVideoQuality = CamVideoQuality.FHD,
+    val camVideoSound: Boolean = true,
+    val camGrid: Boolean = false,
+    val camMirrorFront: Boolean = true,
+    val camTimerSec: Int = 0,
+    val camFront: Boolean = false,
+    val camVideoMode: Boolean = false,
 
     // G. Landscape
     val lsAutoAdapt: Boolean = true,
@@ -248,6 +272,7 @@ data class NovaSettings(
         const val CURRENT_WHATS_NEW = 3
         val REC_FPS_CHOICES = listOf(30, 60)
         val REC_COUNTDOWN_CHOICES = listOf(0, 3, 5)
+        val CAM_TIMER_CHOICES = listOf(0, 3, 10)
         const val OFFSET_MIN_MS = -1500
         const val OFFSET_MAX_MS = 1500
         const val OFFSET_STEP_MS = 50
@@ -324,6 +349,16 @@ object NovaSettingsCodec {
         m["recQuality"] = s.recQuality
         m["recFps"] = s.recFps
         m["recMic"] = s.recMic
+        m["recDevice"] = s.recDevice
+        m["camAspect"] = s.camAspect
+        m["camPhotoQuality"] = s.camPhotoQuality
+        m["camVideoQuality"] = s.camVideoQuality
+        m["camVideoSound"] = s.camVideoSound
+        m["camGrid"] = s.camGrid
+        m["camMirrorFront"] = s.camMirrorFront
+        m["camTimerSec"] = s.camTimerSec
+        m["camFront"] = s.camFront
+        m["camVideoMode"] = s.camVideoMode
         m["recCountdownSec"] = s.recCountdownSec
         m["recHidePill"] = s.recHidePill
 
@@ -444,6 +479,7 @@ object NovaSettingsCodec {
         }
         val fps = root.jsonInt("recFps")?.takeIf { it in NovaSettings.REC_FPS_CHOICES } ?: d.recFps
         val countdown = root.jsonInt("recCountdownSec")?.takeIf { it in NovaSettings.REC_COUNTDOWN_CHOICES } ?: d.recCountdownSec
+        val camTimer = root.jsonInt("camTimerSec")?.takeIf { it in NovaSettings.CAM_TIMER_CHOICES } ?: d.camTimerSec
 
         return NovaSettings(
             islandEnabled = bool("islandEnabled", d.islandEnabled),
@@ -510,6 +546,16 @@ object NovaSettingsCodec {
             recQuality = root.enumOf("recQuality", d.recQuality),
             recFps = fps,
             recMic = bool("recMic", d.recMic),
+            recDevice = bool("recDevice", d.recDevice),
+            camAspect = root.enumOf("camAspect", d.camAspect),
+            camPhotoQuality = root.enumOf("camPhotoQuality", d.camPhotoQuality),
+            camVideoQuality = root.enumOf("camVideoQuality", d.camVideoQuality),
+            camVideoSound = bool("camVideoSound", d.camVideoSound),
+            camGrid = bool("camGrid", d.camGrid),
+            camMirrorFront = bool("camMirrorFront", d.camMirrorFront),
+            camTimerSec = camTimer,
+            camFront = bool("camFront", d.camFront),
+            camVideoMode = bool("camVideoMode", d.camVideoMode),
             recCountdownSec = countdown,
             recHidePill = bool("recHidePill", d.recHidePill),
 

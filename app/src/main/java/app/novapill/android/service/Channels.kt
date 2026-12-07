@@ -9,6 +9,7 @@ object NotificationChannels {
     const val ISLAND = "nova_island"
     const val TIMER = "nova_timer"
     const val RECORDING = "nova_recording"
+    const val SENSORS = "nova_sensors"
 
     fun ensure(context: Context) {
         val nm = context.getSystemService(NotificationManager::class.java) ?: return
@@ -24,8 +25,13 @@ object NotificationChannels {
             description = context.getString(R.string.channel_recording_desc)
             setShowBadge(false)
         }
+        val sensors = NotificationChannel(SENSORS, context.getString(R.string.channel_sensors), NotificationManager.IMPORTANCE_LOW).apply {
+            description = context.getString(R.string.channel_sensors_desc)
+            setShowBadge(false)
+        }
         nm.createNotificationChannel(island)
         nm.createNotificationChannel(timer)
         nm.createNotificationChannel(recording)
+        nm.createNotificationChannel(sensors)
     }
 }

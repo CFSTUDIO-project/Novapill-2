@@ -397,7 +397,10 @@ private fun MorePage(ui: IslandUi, actions: IslandActions) {
             )
         }
         if (s.tileVisible(TileKeys.CAMERA)) {
-            add(Tile(NovaIcon.CAMERA, "Camera", "Open camera", false, true) { actions.openSystemApp(SystemAppKind.CAMERA) })
+            add(Tile(NovaIcon.CAMERA, "Camera", "Floating camera for photos and video", FloatingKind.CAMERA in t.floatingOpen, true) { actions.toggleFloating(FloatingKind.CAMERA) })
+        }
+        if (s.tileVisible(TileKeys.MIC_TEST)) {
+            add(Tile(NovaIcon.MIC, "Mic test", "Test the microphone with a live level bar", FloatingKind.MIC_TEST in t.floatingOpen, true) { actions.toggleFloating(FloatingKind.MIC_TEST) })
         }
         if (s.tileVisible(TileKeys.CALCULATOR)) {
             add(Tile(NovaIcon.CALCULATOR, "Calculator", "Floating calculator", t.calculatorOpen, true) { actions.toggleCalculator() })

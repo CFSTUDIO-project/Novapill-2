@@ -61,68 +61,52 @@ internal fun FloatingCalculatorWindow(handle: FloatingHandle) {
  */
 @Composable
 internal fun FloatingCalculator(pad: CalcPad, onKey: (String) -> Unit, onClose: () -> Unit) {
-    val shape = RoundedCornerShape(22.dp)
-    Box(
-        Modifier
-            .fillMaxSize()
-            .clip(shape)
-            .background(NovaColors.Black)
-            .border(1.dp, NovaColors.Hairline, shape),
+    FloatingFrame(
+        title = "CALCULATOR",
+        buttonsZone = 56.dp,
+        headerHeight = 44.dp,
+        buttons = {
+            RoundButton(
+                icon = NovaIcon.CLOSE,
+                label = "Close calculator",
+                onClick = onClose,
+                size = 36.dp,
+                container = NovaColors.Surface3,
+                iconSize = 16.dp,
+            )
+        },
     ) {
-        Column(Modifier.fillMaxSize()) {
-            Row(
-                Modifier.fillMaxWidth().height(44.dp).padding(start = 16.dp, end = 8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                NovaDot()
-                PillText("CALCULATOR", NovaType.Label, modifier = Modifier.weight(1f).padding(start = 8.dp))
-                RoundButton(
-                    icon = NovaIcon.CLOSE,
-                    label = "Close calculator",
-                    onClick = onClose,
-                    size = 36.dp,
-                    container = NovaColors.Surface3,
-                    iconSize = 16.dp,
-                )
-            }
-            Column(
-                Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 4.dp),
-                horizontalAlignment = Alignment.End,
-            ) {
-                PillText(
-                    pad.expr.ifEmpty { " " },
-                    NovaType.Body.copy(fontSize = 15.sp),
-                    modifier = Modifier.fillMaxWidth(),
-                    color = NovaColors.Text3,
-                    align = TextAlign.End,
-                )
-                PillText(
-                    pad.shown,
-                    NovaType.NumberBig.copy(fontSize = 38.sp, lineHeight = 44.sp),
-                    modifier = Modifier.fillMaxWidth(),
-                    color = if (pad.error) NovaColors.Danger else NovaColors.Text1,
-                    align = TextAlign.End,
-                )
-            }
-            Column(
-                Modifier.weight(1f).fillMaxWidth().padding(start = 10.dp, end = 10.dp, bottom = 12.dp, top = 6.dp),
-                verticalArrangement = Arrangement.spacedBy(6.dp),
-            ) {
-                for (row in CALC_ROWS) {
-                    Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        for (key in row) CalcKey(key, Modifier.weight(1f).fillMaxHeight(), onKey)
-                    }
-                }
-                CalcKey("=", Modifier.weight(1f).fillMaxWidth(), onKey)
-            }
+        Column(
+            Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 4.dp),
+            horizontalAlignment = Alignment.End,
+        ) {
+            PillText(
+                pad.expr.ifEmpty { " " },
+                NovaType.Body.copy(fontSize = 15.sp),
+                modifier = Modifier.fillMaxWidth(),
+                color = NovaColors.Text3,
+                align = TextAlign.End,
+            )
+            PillText(
+                pad.shown,
+                NovaType.NumberBig.copy(fontSize = 38.sp, lineHeight = 44.sp),
+                modifier = Modifier.fillMaxWidth(),
+                color = if (pad.error) NovaColors.Danger else NovaColors.Text1,
+                align = TextAlign.End,
+            )
         }
-        ResizeGrip(Modifier.align(Alignment.BottomEnd).padding(6.dp))
+        Column(
+            Modifier.weight(1f).fillMaxWidth().padding(start = 10.dp, end = 10.dp, bottom = 12.dp, top = 6.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            for (row in CALC_ROWS) {
+                Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    for (key in row) CalcKey(key, Modifier.weight(1f).fillMaxHeight(), onKey)
+                }
+            }
+            CalcKey("=", Modifier.weight(1f).fillMaxWidth(), onKey)
+        }
     }
-}
-
-@Composable
-private fun NovaDot() {
-    Box(Modifier.size(8.dp).clip(RoundedCornerShape(4.dp)).background(NovaColors.Crimson))
 }
 
 @Composable

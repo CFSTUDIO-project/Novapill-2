@@ -11,6 +11,9 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PROJECTION" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE" />
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <!-- The floating camera. Android 14+ also wants the matching foreground-service permission. -->
+    <uses-permission android:name="android.permission.CAMERA" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_CAMERA" />
     <!-- Quick panel status line: is the phone on Wi-Fi, mobile data or offline. Never changes the connection. -->
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <!-- Control sheets: read whether Wi-Fi is on and which network it joined. Reading only. -->
@@ -49,6 +52,8 @@
 
     <uses-feature android:name="android.hardware.camera.flash" android:required="false" />
     <uses-feature android:name="android.hardware.microphone" android:required="false" />
+    <uses-feature android:name="android.hardware.camera" android:required="false" />
+    <uses-feature android:name="android.hardware.camera.front" android:required="false" />
     <uses-feature android:name="android.hardware.location" android:required="false" />
 
     <queries>
@@ -103,6 +108,17 @@
             android:taskAffinity=""
             android:theme="@style/Theme.NovaPill.Translucent" />
 
+        <!--
+            Transparent helper for the floating camera and the microphone test: asks for the permission, then starts
+            SensorService while an activity is on screen (the only moment Android gives a service camera/microphone access).
+        -->
+        <activity
+            android:name=".sensor.SensorAccessActivity"
+            android:excludeFromRecents="true"
+            android:exported="false"
+            android:taskAffinity=""
+            android:theme="@style/Theme.NovaPill.Translucent" />
+
         <!-- Small reply box for a message notification that offers a text reply (RemoteInput). -->
         <activity
             android:name=".notif.QuickReplyActivity"
@@ -120,6 +136,15 @@
             android:name=".record.RecorderService"
             android:exported="false"
             android:foregroundServiceType="mediaProjection|microphone" />
+
+        <!--
+            Keeps the camera and the microphone available to the floating camera and the microphone test while their
+            windows are open. The types are narrowed at run time to what the user allowed.
+        -->
+        <service
+            android:name=".sensor.SensorService"
+            android:exported="false"
+            android:foregroundServiceType="camera|microphone" />
 
         <!--
             Foreground service type: specialUse. NOVA PILL does not play audio or video itself, so

@@ -14,8 +14,8 @@ android {
         applicationId = "app.novapill.android"
         minSdk = 26
         targetSdk = 36
-        versionCode = 3
-        versionName = "3.0.0-beta.1"
+        versionCode = 4
+        versionName = "3.0.1"
     }
 
     signingConfigs {
@@ -94,6 +94,13 @@ dependencies {
 
     implementation(libs.kotlinx.coroutines.android)
     implementation(libs.okhttp)
+
+    // The floating camera: preview, photo and video through CameraX's Camera2 backend.
+    implementation(libs.androidx.camera.core)
+    implementation(libs.androidx.camera.camera2)
+    implementation(libs.androidx.camera.lifecycle)
+    implementation(libs.androidx.camera.video)
+    implementation(libs.androidx.camera.view)
 
     // Optional integration: status detection only (never required).
     implementation(libs.shizuku.api)

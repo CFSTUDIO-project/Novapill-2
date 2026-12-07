@@ -23,6 +23,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import app.novapill.android.overlay.MINIMIZE_ZONE_DP
+import app.novapill.android.ui.components.NovaIcon
 import app.novapill.android.ui.theme.NovaColors
 import app.novapill.android.ui.theme.NovaType
 
@@ -31,8 +33,9 @@ import app.novapill.android.ui.theme.NovaType
  * with a crimson dot and the title, and the window's own buttons at the right end of the strip.
  *
  * The strip is also what the window is dragged by. The window itself puts a transparent touch area over the strip
- * and leaves the last [buttonsZone] free, so the buttons must live inside that zone (the same value that is
- * written in the window's FloatingSpec). The resize grip is drawn in the bottom-right corner.
+ * and leaves the last [buttonsZone] free (plus the minimise button's zone), so the buttons must live inside that
+ * zone (the same value that is written in the window's FloatingSpec). The resize grip is drawn in the bottom-right
+ * corner.
  */
 @Composable
 internal fun FloatingFrame(
@@ -59,6 +62,21 @@ internal fun FloatingFrame(
             ) {
                 Box(Modifier.size(8.dp).clip(CircleShape).background(NovaColors.Crimson))
                 PillText(title, titleStyle, Modifier.weight(1f).padding(start = 8.dp, end = 6.dp))
+                // Sits left of the window's own buttons, so the close button stays in the corner. The window's drag strip
+                // leaves this zone free (MINIMIZE_ZONE_DP).
+                val minimize = LocalMinimizeAction.current
+                if (minimize != null) {
+                    Box(Modifier.width(MINIMIZE_ZONE_DP.dp), contentAlignment = Alignment.Center) {
+                        RoundButton(
+                            icon = NovaIcon.MINUS,
+                            label = "Minimize $title to a bubble",
+                            onClick = minimize,
+                            size = 36.dp,
+                            container = NovaColors.Surface3,
+                            iconSize = 16.dp,
+                        )
+                    }
+                }
                 Row(
                     Modifier.width(buttonsZone).padding(end = 8.dp),
                     horizontalArrangement = Arrangement.End,

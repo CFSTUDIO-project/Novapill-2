@@ -45,4 +45,24 @@ object FloatingGeometry {
 
     fun fitsInside(b: WindowBox, screenW: Int, screenH: Int): Boolean =
         b.x >= 0 && b.y >= 0 && b.right <= screenW && b.bottom <= screenH
+
+    /** A window collapses into a bubble of [size] at its top-right corner, which is where its minimise button is. */
+    fun bubbleAtTopRight(b: WindowBox, size: Int): WindowBox = WindowBox(b.right - size, b.y, size, size)
+
+    /**
+     * A bubble opens into a window of [fullW] x [fullH]. The window grows right and down when there is room,
+     * otherwise left and up, so the bubble stays exactly where it is on screen while the window opens around it.
+     * Returns the window and the offset of the bubble inside it.
+     */
+    fun expandFromBubble(bubble: WindowBox, fullW: Int, fullH: Int, screenW: Int, screenH: Int): Pair<WindowBox, WindowPoint> {
+        val w = fullW.coerceIn(1, max(1, screenW - 2 * MARGIN_PX))
+        val h = fullH.coerceIn(1, max(1, screenH - 2 * MARGIN_PX))
+        val x0 = if (bubble.x + w <= screenW - MARGIN_PX) bubble.x else bubble.right - w
+        val y0 = if (bubble.y + h <= screenH - MARGIN_PX) bubble.y else bubble.bottom - h
+        val full = clampPosition(WindowBox(x0, y0, w, h), screenW, screenH)
+        return full to WindowPoint(bubble.x - full.x, bubble.y - full.y)
+    }
 }
+
+/** An offset in screen pixels. */
+data class WindowPoint(val x: Int, val y: Int)

@@ -22,6 +22,8 @@ enum class RecNote { MIC_SKIPPED, STOPPED_BY_SYSTEM, LOWER_QUALITY_USED }
  */
 data class RecorderUi(
     val phase: RecPhase = RecPhase.IDLE,
+    /** A video of the screen or an audio file of the microphone. */
+    val kind: RecKind = RecKind.SCREEN,
     /** Seconds still to wait before recording starts (0 when not counting down). */
     val countdownLeft: Int = 0,
     /** SystemClock.elapsedRealtime() at the moment the recorder started; 0 otherwise. */
@@ -42,8 +44,8 @@ data class RecorderUi(
 /** Pure transitions. An impossible transition returns the state unchanged, so a late callback cannot corrupt it. */
 object RecorderMachine {
     /** The user asked to record; the system consent dialog comes next. */
-    fun requested(cur: RecorderUi): RecorderUi =
-        if (cur.busy) cur else RecorderUi(phase = RecPhase.PREPARING)
+    fun requested(cur: RecorderUi, kind: RecKind = RecKind.SCREEN): RecorderUi =
+        if (cur.busy) cur else RecorderUi(phase = RecPhase.PREPARING, kind = kind)
 
     fun consentDenied(cur: RecorderUi): RecorderUi =
         if (cur.phase == RecPhase.PREPARING) cur.copy(phase = RecPhase.ERROR, error = RecError.CONSENT_DENIED, countdownLeft = 0) else cur

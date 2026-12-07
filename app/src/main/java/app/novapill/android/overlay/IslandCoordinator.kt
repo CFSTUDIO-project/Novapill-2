@@ -23,6 +23,8 @@ import app.novapill.android.notif.QuickReplyActivity
 import app.novapill.android.overlay.ui.IslandHost
 import app.novapill.android.settings.ClockFormat
 import app.novapill.android.settings.IdleInfo
+import app.novapill.android.sensor.SensorDenial
+import app.novapill.android.sensor.SensorGate
 import app.novapill.android.settings.NovaSettings
 import app.novapill.android.settings.NovaSettingsCodec
 import app.novapill.android.system.ControlAction
@@ -812,15 +814,53 @@ class IslandCoordinator(
         haptic()
         val s = settings()
         if (!s.floatingTools) {
+            // The camera has an older way: with floating tools off it opens the phone's own camera app.
+            if (kind == FloatingKind.CAMERA) {
+                openSystemApp(SystemAppKind.CAMERA)
+                return
+            }
             showNotice(context.getString(R.string.floating_off))
             return
         }
         val wasOpen = g.floating.isOpen(kind)
+        val wasMinimized = g.floating.isMinimized(kind)
+        if (kind.usesSensors && !wasOpen) {
+            openSensorWindow(kind, s)
+            return
+        }
         if (!g.floating.toggle(kind, s)) {
             showNotice(context.getString(R.string.floating_failed))
             return
         }
-        if (!wasOpen) collapse() else refresh()
+        // A window that opens, or comes back from its bubble, must not be hidden behind the open panel.
+        if (!wasOpen || wasMinimized) collapse() else refresh()
+    }
+
+    /**
+     * The camera and the microphone test need Android's permission and a foreground service first (SensorGate). The
+     * panel folds right away so the permission dialog is not covered; the window opens as soon as the gate says ready.
+     */
+    private fun openSensorWindow(kind: FloatingKind, s: NovaSettings) {
+        SensorGate.prepare(
+            context,
+            kind,
+            s,
+            onReady = {
+                if (!g.floating.open(kind, settings())) showNotice(context.getString(R.string.floating_failed))
+            },
+            onDenied = { reason ->
+                showNotice(
+                    context.getString(
+                        when (reason) {
+                            SensorDenial.CAMERA_PERMISSION -> R.string.sensor_denied_camera
+                            SensorDenial.MIC_PERMISSION -> R.string.sensor_denied_mic
+                            SensorDenial.START_FAILED -> R.string.sensor_cannot_open
+                        },
+                    ),
+                )
+            },
+        )
+        collapse()
     }
 
     override fun quickClean() {

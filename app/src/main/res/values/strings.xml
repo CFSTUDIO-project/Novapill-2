@@ -19,6 +19,17 @@
     <string name="rec_notification_recording">Recording the screen</string>
     <string name="rec_notification_stopping">Saving…</string>
     <string name="rec_stop">Stop</string>
+    <string name="rec_voice_notification_title">Voice recording</string>
+    <string name="rec_voice_notification_recording">Recording your voice</string>
+    <string name="channel_sensors">Camera and microphone</string>
+    <string name="channel_sensors_desc">Shown while the floating camera or the microphone test is open, so Android keeps them running.</string>
+    <string name="sensor_notification_camera">The floating camera is on</string>
+    <string name="sensor_notification_mic">The microphone test is on</string>
+    <string name="sensor_notification_both">The camera and the microphone are on</string>
+    <string name="sensor_close">Close</string>
+    <string name="sensor_denied_camera">The camera needs your permission. Allow it to use the floating camera.</string>
+    <string name="sensor_denied_mic">The microphone needs your permission. Allow it to run the test.</string>
+    <string name="sensor_cannot_open">The camera or the microphone could not be started.</string>
     <string name="reply_title">Reply</string>
     <string name="reply_hint">Write a reply</string>
     <string name="reply_send">Send</string>
