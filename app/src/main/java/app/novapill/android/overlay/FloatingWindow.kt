@@ -4,6 +4,8 @@ import android.content.Context
 import android.graphics.PixelFormat
 import android.hardware.display.DisplayManager
 import android.os.Build
+import android.os.Handler
+import android.os.Looper
 import android.util.DisplayMetrics
 import android.view.Display
 import android.view.Gravity
@@ -17,6 +19,7 @@ import android.view.inputmethod.InputMethodManager
 import android.widget.FrameLayout
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -26,6 +29,7 @@ import androidx.lifecycle.setViewTreeLifecycleOwner
 import androidx.savedstate.setViewTreeSavedStateRegistryOwner
 import app.novapill.android.core.FloatingGeometry
 import app.novapill.android.core.WindowBox
+import app.novapill.android.overlay.ui.BubbleHost
 import app.novapill.android.overlay.ui.FloatingShell
 import app.novapill.android.ui.components.NovaIcon
 import app.novapill.android.util.Diagnostics
@@ -90,6 +94,7 @@ interface FloatingHandle {
     /** The marker drawn on the bubble. */
     var bubbleBadge: BubbleBadge
 
+    /** Closes the window with a short exit animation. */
     fun close()
 
     /** Turns the window into a bubble. */
@@ -100,15 +105,18 @@ interface FloatingHandle {
 }
 
 /**
- * What the shell around a window's content shows and reacts to. Written by the window (touch, size, mode) and read
- * by the Compose shell that draws the morph between window and bubble. All of it lives on the main thread.
+ * What the shell around a window's content shows and reacts to. Written by the window (touch, mode) and read by the
+ * Compose shells that draw the window and its bubble. All of it lives on the main thread.
  */
 internal class ShellState {
     /** The wanted mode: false = window, true = bubble. The shell animates towards it. */
     var minimized by mutableStateOf(false)
 
-    /** True once the Android window itself has shrunk to the bubble. */
-    var bubbleWindow by mutableStateOf(false)
+    /** How far the window has folded into the bubble: 0 = window, 1 = bubble. Written by the window's shell, read by the bubble's. */
+    var fold by mutableFloatStateOf(0f)
+
+    /** The window is leaving: it plays its exit and then asks to be removed. */
+    var closing by mutableStateOf(false)
     var pressed by mutableStateOf(false)
     var dragging by mutableStateOf(false)
 
@@ -116,11 +124,7 @@ internal class ShellState {
     var touchTick by mutableIntStateOf(0)
     var badge by mutableStateOf(BubbleBadge.NONE)
 
-    /** The size of the window while it is a window, in pixels. The content is always laid out at this size. */
-    var fullW by mutableIntStateOf(1)
-    var fullH by mutableIntStateOf(1)
-
-    /** Where the bubble sits inside the full window, in pixels (it collapses to the top-right corner). */
+    /** Where the bubble sits inside the window, in pixels (it collapses to the top-right corner). */
     var anchorX by mutableIntStateOf(0)
     var anchorY by mutableIntStateOf(0)
 }
@@ -131,8 +135,10 @@ internal class ShellState {
  * Activity needs. Dragging and resizing use raw screen coordinates so the window does not shake under the
  * finger. A focusable window is lifted above the keyboard when it opens.
  *
- * Every window can fold into a round bubble that shows the window's icon. The bubble is the same Android window,
- * made small: the content keeps running (a page keeps loading, a recording keeps going) and comes back as it was.
+ * Every window can fold into a round bubble that shows the window's icon. The bubble is a small window of its own and
+ * the big window stays where it is, see-through and out of reach: the content keeps running (a page keeps loading, a
+ * recording keeps going) and comes back as it was. Nothing is ever resized while it can be seen, because a resized
+ * Android window shows a stale picture for a frame or two.
  */
 internal class FloatingWindow(
     private val app: Context,
@@ -151,16 +157,22 @@ internal class FloatingWindow(
     private val owner = OverlayOwner()
     private val shell = ShellState()
 
+    private val handler = Handler(Looper.getMainLooper())
+
     private var box = WindowBox(0, 0, 1, 1)
     private var bubbleBox = WindowBox(0, 0, bubblePx, bubblePx)
-    private var bubble = false
+
+    /** The fold has finished: the window is see-through and only the bubble is on screen. */
+    private var foldSettled = false
     private var imeBottom = 0
     private var root: FrameLayout? = null
     private var compose: ComposeView? = null
     private var params: WindowManager.LayoutParams? = null
-    private var dragHandle: View? = null
-    private var gripHandle: View? = null
-    private var bubbleTouch: View? = null
+    private var bubbleRoot: FrameLayout? = null
+    private var bubbleCompose: ComposeView? = null
+    private var bubbleParams: WindowManager.LayoutParams? = null
+    private var bubbleOwner: OverlayOwner? = null
+    private var closeFallback: Runnable? = null
     private var dragStart = box
     private var resizeStart = box
 
@@ -184,8 +196,6 @@ internal class FloatingWindow(
             initial = FloatingGeometry.clampPosition(initial.copy(x = (at.first * density).roundToInt(), y = (at.second * density).roundToInt()), sw, sh)
         }
         box = initial
-        shell.fullW = box.w
-        shell.fullH = box.h
 
         val frame = FrameLayout(ctx)
         // The owners go on the view that is added to the window. Compose finds them from the root view, so a
@@ -199,10 +209,10 @@ internal class FloatingWindow(
         cv.setContent {
             FloatingShell(
                 state = shell,
-                icon = spec.icon,
                 canMinimize = spec.minimizable,
                 onMinimize = ::minimize,
                 onSettled = ::onShellSettled,
+                onClosed = ::onShellClosed,
             ) { content(this@FloatingWindow) }
         }
         frame.addView(cv, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
@@ -222,7 +232,6 @@ internal class FloatingWindow(
                     rightMargin = zonePx
                 },
             )
-            dragHandle = drag
         }
         if (spec.resizable) {
             val gripPx = (GRIP_DP * density).roundToInt()
@@ -233,14 +242,6 @@ internal class FloatingWindow(
                 onDelta = { dx, dy -> resizeFrom(resizeStart, dx, dy) },
             )
             frame.addView(grip, FrameLayout.LayoutParams(gripPx, gripPx, Gravity.BOTTOM or Gravity.END))
-            gripHandle = grip
-        }
-        if (spec.minimizable) {
-            // Lies over everything while the window is a bubble (or folding into one): a tap opens it, a drag moves it.
-            val touch = BubbleTouchView(ctx)
-            touch.visibility = View.GONE
-            frame.addView(touch, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
-            bubbleTouch = touch
         }
         if (spec.focusable && Build.VERSION.SDK_INT >= 30) {
             frame.setOnApplyWindowInsetsListener { v, insets ->
@@ -274,15 +275,42 @@ internal class FloatingWindow(
         }
     }
 
+    /**
+     * Closes the window: it shrinks away and fades, then goes. A bubble (or a window that cannot fold) has nothing to
+     * play and goes at once.
+     */
     override fun close() {
+        if (root == null || shell.closing) return
+        if (shell.minimized || !spec.minimizable) {
+            closeNow()
+            return
+        }
+        shell.closing = true
+        applyBox(shownBox())
+        // The exit is Compose's to play; if it never reports back, the window must still go.
+        val fallback = Runnable { closeNow() }
+        closeFallback = fallback
+        handler.postDelayed(fallback, CLOSE_FALLBACK_MS)
+    }
+
+    /** The exit has played. Posted, so the window is not torn down from inside its own frame. */
+    private fun onShellClosed() {
+        handler.post { closeNow() }
+    }
+
+    /** Removes the window and its bubble at once, with no animation. */
+    fun closeNow() {
         val frame = root ?: return
+        closeFallback?.let { handler.removeCallbacks(it) }
+        closeFallback = null
         root = null
         params = null
-        if (bubble) {
+        if (shell.minimized) {
             // Remember the window, not the bubble: it opens around the place where the bubble was.
             val (sw, sh) = screenPx()
             box = FloatingGeometry.expandFromBubble(bubbleBox, box.w, box.h, sw, sh).first
         }
+        removeBubbleWindow()
         try {
             compose?.disposeComposition()
         } catch (e: RuntimeException) {
@@ -302,7 +330,7 @@ internal class FloatingWindow(
 
     override fun minimize() {
         val frame = root ?: return
-        if (!spec.minimizable || shell.minimized) return
+        if (!spec.minimizable || shell.minimized || shell.closing) return
         // The keyboard and the focus stay behind with the window that is going away.
         frame.clearFocus()
         ctx.getSystemService(InputMethodManager::class.java)?.hideSoftInputFromWindow(frame.windowToken, 0)
@@ -311,64 +339,124 @@ internal class FloatingWindow(
             applyBox(box)
         }
         val target = FloatingGeometry.bubbleAtTopRight(box, bubblePx)
+        val at = WindowBox(target.x, target.y, bubblePx, bubblePx)
+        // The bubble has a window of its own, in place before the window starts to fold. If Android refuses it, nothing folds.
+        if (!showBubbleWindow(at)) return
+        bubbleBox = at
         shell.anchorX = target.x - box.x
         shell.anchorY = target.y - box.y
-        setHandlesVisible(false)
-        bubbleTouch?.visibility = View.VISIBLE
-        // The bubble's own touch view speaks for it; the folded-up content must not be read out.
-        compose?.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
+        foldSettled = false
         shell.minimized = true
+        // The bubble speaks for the window now: the folded-up content takes no touch and is not read out.
+        frame.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
+        applyBox(shownBox())
+        applyBubble()
     }
 
     override fun restore() {
-        if (root == null || !shell.minimized) return
-        if (!bubble) {
-            // Still folding: turn around.
-            shell.minimized = false
-            setHandlesVisible(true)
-            bubbleTouch?.visibility = View.GONE
-            compose?.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_AUTO
-            return
+        val frame = root ?: return
+        if (!shell.minimized || shell.closing) return
+        if (foldSettled) {
+            val (sw, sh) = screenPx()
+            // The screen may have turned while the window was a bubble: the window must still fit when it opens.
+            val fitted = FloatingGeometry.resize(box.copy(x = FloatingGeometry.MARGIN_PX, y = FloatingGeometry.MARGIN_PX), 0, 0, minW, minH, sw, sh)
+            val (full, anchor) = FloatingGeometry.expandFromBubble(bubbleBox, fitted.w, fitted.h, sw, sh)
+            box = full
+            shell.anchorX = anchor.x
+            shell.anchorY = anchor.y
         }
-        val (sw, sh) = screenPx()
-        // The screen may have turned while the window was a bubble: the window must still fit when it opens.
-        val fitted = FloatingGeometry.resize(box.copy(x = FloatingGeometry.MARGIN_PX, y = FloatingGeometry.MARGIN_PX), 0, 0, minW, minH, sw, sh)
-        val (full, anchor) = FloatingGeometry.expandFromBubble(bubbleBox, fitted.w, fitted.h, sw, sh)
-        box = full
-        shell.anchorX = anchor.x
-        shell.anchorY = anchor.y
-        bubble = false
-        shell.bubbleWindow = false
-        params?.flags = windowFlags()
-        setHandlesVisible(true)
-        bubbleTouch?.visibility = View.GONE
-        compose?.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_AUTO
-        // The window grows first, with the bubble drawn at the very same place on screen; then the shell unfolds it.
-        applyBox(shownBox())
+        foldSettled = false
         shell.minimized = false
+        frame.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_AUTO
+        // Up to now the window was fully see-through, so it may move and grow before the unfolding makes it visible.
+        applyBox(shownBox())
+        applyBubble()
     }
 
-    /** The shell finished an animation. Once it has folded up, the Android window shrinks to the bubble. */
+    /** The shell finished an animation. A folded window turns fully transparent; an unfolded one lets its bubble go. */
     private fun onShellSettled(toMinimized: Boolean) {
-        if (root == null || !toMinimized || !shell.minimized || bubble) return
-        val (sw, sh) = screenPx()
-        bubbleBox = FloatingGeometry.clampPosition(WindowBox(box.x + shell.anchorX, box.y + shell.anchorY, bubblePx, bubblePx), sw, sh)
-        bubble = true
-        shell.bubbleWindow = true
-        params?.flags = windowFlags()
-        applyBox(bubbleBox)
+        if (root == null) return
+        if (toMinimized) {
+            if (!shell.minimized) return
+            foldSettled = true
+            applyBox(shownBox())
+        } else {
+            if (shell.minimized) return
+            // Posted: the bubble is another window, and this runs inside the frame of the first.
+            handler.post { if (root != null && !shell.minimized) removeBubbleWindow() }
+        }
     }
 
-    private fun setHandlesVisible(visible: Boolean) {
-        val v = if (visible) View.VISIBLE else View.GONE
-        dragHandle?.visibility = v
-        gripHandle?.visibility = v
+    private fun showBubbleWindow(at: WindowBox): Boolean {
+        if (bubbleRoot != null) return true
+        val bubbleOwnerNew = OverlayOwner()
+        val frame = FrameLayout(ctx)
+        frame.setViewTreeLifecycleOwner(bubbleOwnerNew)
+        frame.setViewTreeSavedStateRegistryOwner(bubbleOwnerNew)
+        val cv = ComposeView(ctx)
+        cv.setViewTreeLifecycleOwner(bubbleOwnerNew)
+        cv.setViewTreeSavedStateRegistryOwner(bubbleOwnerNew)
+        cv.setContent { BubbleHost(shell, spec.icon) }
+        frame.addView(cv, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+        // Lies over the face: a tap opens the window, a drag moves the bubble.
+        frame.addView(BubbleTouchView(ctx), FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+        val lp = WindowManager.LayoutParams(bubblePx, bubblePx, WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY, bubbleFlags(), PixelFormat.TRANSLUCENT)
+        lp.gravity = Gravity.TOP or Gravity.START
+        lp.x = at.x
+        lp.y = at.y
+        lp.title = "NOVA PILL ${spec.title.lowercase()} bubble"
+        return try {
+            bubbleOwnerNew.resume()
+            wm.addView(frame, lp)
+            bubbleRoot = frame
+            bubbleCompose = cv
+            bubbleParams = lp
+            bubbleOwner = bubbleOwnerNew
+            true
+        } catch (e: RuntimeException) {
+            diagnostics.error("floating", e)
+            bubbleOwnerNew.destroy()
+            false
+        }
+    }
+
+    private fun removeBubbleWindow() {
+        val frame = bubbleRoot ?: return
+        bubbleRoot = null
+        bubbleParams = null
+        try {
+            bubbleCompose?.disposeComposition()
+        } catch (e: RuntimeException) {
+            diagnostics.error("floating", e)
+        }
+        bubbleCompose = null
+        try {
+            wm.removeViewImmediate(frame)
+        } catch (e: IllegalArgumentException) {
+            diagnostics.error("floating", e)
+        }
+        bubbleOwner?.destroy()
+        bubbleOwner = null
+    }
+
+    /** Pushes the bubble's place and touch rule to its window. */
+    private fun applyBubble() {
+        val frame = bubbleRoot ?: return
+        val lp = bubbleParams ?: return
+        lp.x = bubbleBox.x
+        lp.y = bubbleBox.y
+        lp.flags = bubbleFlags()
+        try {
+            wm.updateViewLayout(frame, lp)
+        } catch (e: IllegalArgumentException) {
+            diagnostics.error("floating", e)
+        }
     }
 
     private fun moveBubble(start: WindowBox, dx: Int, dy: Int) {
         val (sw, sh) = screenPx()
         bubbleBox = FloatingGeometry.move(start, dx, dy, sw, sh)
-        applyBox(bubbleBox)
+        applyBubble()
     }
 
     private fun windowFlags(): Int {
@@ -376,28 +464,42 @@ internal class FloatingWindow(
             WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or
             WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS or
             WindowManager.LayoutParams.FLAG_HARDWARE_ACCELERATED
+        // Folded, folding or leaving, the window takes neither the touches nor the keyboard from the app below.
+        val away = shell.minimized || shell.closing
+        if (!spec.focusable || away) flags = flags or WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
+        if (away) flags = flags or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE
+        return flags
+    }
+
+    private fun bubbleFlags(): Int {
         // A bubble never takes the keyboard or the back key from the app below.
-        if (!spec.focusable || bubble) flags = flags or WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
+        var flags = WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL or
+            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
+            WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or
+            WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS or
+            WindowManager.LayoutParams.FLAG_HARDWARE_ACCELERATED
+        // While the window opens again the bubble only fades away; it must not take the touches meant for the window.
+        if (!shell.minimized) flags = flags or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE
         return flags
     }
 
     // ---- geometry ----
 
-    /** A rotation or fold changed the screen: pull the window back inside. */
+    /** A rotation or fold changed the screen: pull the window (and the bubble) back inside. */
     fun reclamp() {
         val (sw, sh) = screenPx()
-        if (bubble) {
+        if (bubbleRoot != null) {
             bubbleBox = FloatingGeometry.clampPosition(bubbleBox, sw, sh)
-            applyBox(bubbleBox)
-            return
+            applyBubble()
         }
+        // A folded window is see-through; it is fitted to the screen when it opens again.
+        if (foldSettled) return
         box = FloatingGeometry.resize(box, 0, 0, minW, minH, sw, sh)
         applyBox(shownBox())
     }
 
     /** The box the user chose, lifted (and shrunk if it must) so the keyboard does not cover it. */
     private fun shownBox(): WindowBox {
-        if (bubble) return bubbleBox
         if (imeBottom <= 0) return box
         val (_, sh) = screenPx()
         val room = sh - imeBottom - FloatingGeometry.MARGIN_PX
@@ -421,14 +523,13 @@ internal class FloatingWindow(
     private fun applyBox(next: WindowBox) {
         val frame = root ?: return
         val lp = params ?: return
-        if (!bubble) {
-            shell.fullW = next.w
-            shell.fullH = next.h
-        }
         lp.x = next.x
         lp.y = next.y
         lp.width = next.w
         lp.height = next.h
+        lp.flags = windowFlags()
+        // A folded window is not drawn at all: Android skips a layer with no opacity.
+        lp.alpha = if (foldSettled) 0f else 1f
         try {
             wm.updateViewLayout(frame, lp)
         } catch (e: IllegalArgumentException) {
@@ -494,7 +595,7 @@ internal class FloatingWindow(
     }
 
     /**
-     * Covers the window while it is a bubble. A tap (the finger barely moves) opens the window again, a drag moves
+     * The face of the bubble's window. A tap (the finger barely moves) opens the window again, a drag moves
      * the bubble. It also reports the finger to the shell, which lights the bubble up while it is touched.
      */
     private inner class BubbleTouchView(context: Context) : View(context) {
@@ -521,7 +622,7 @@ internal class FloatingWindow(
                     return true
                 }
                 MotionEvent.ACTION_MOVE -> {
-                    if (!bubble) return true
+                    if (!shell.minimized) return true
                     val dx = event.rawX - downX
                     val dy = event.rawY - downY
                     if (!moved && hypot(dx, dy) > slop) {
@@ -532,7 +633,7 @@ internal class FloatingWindow(
                     return true
                 }
                 MotionEvent.ACTION_UP -> {
-                    val tap = !moved && bubble
+                    val tap = !moved && shell.minimized
                     shell.pressed = false
                     shell.dragging = false
                     shell.touchTick += 1
@@ -557,5 +658,6 @@ internal class FloatingWindow(
 
     private companion object {
         const val GRIP_DP = 36
+        const val CLOSE_FALLBACK_MS = 450L
     }
 }

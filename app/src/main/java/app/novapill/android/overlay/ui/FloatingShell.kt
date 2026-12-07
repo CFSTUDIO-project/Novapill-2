@@ -1,6 +1,7 @@
 package app.novapill.android.overlay.ui
 
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutLinearInEasing
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
@@ -22,7 +23,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -45,11 +45,8 @@ import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp as lerpColor
-import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Density
-import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.lerp
@@ -70,6 +67,8 @@ internal val LocalMinimizeAction = staticCompositionLocalOf<(() -> Unit)?> { nul
 
 private const val FOLD_MS = 300
 private const val UNFOLD_MS = 340
+private const val ENTER_MS = 240
+private const val EXIT_MS = 190
 
 /** How long the bubble stays lit after the last touch before it fades back to its quiet look. */
 private const val LIT_HOLD_MS = 1500L
@@ -78,23 +77,22 @@ private const val WINDOW_CORNER_DP = 22f
 private val IDLE_RING = Color(0xFF8E8E98)
 
 /**
- * The Compose side of the window <-> bubble morph. The content is always laid out at the full window size, so the
- * Android window can shrink to the bubble without the content (a web page, a camera preview) ever being measured
- * small. While the window folds, a rounded clip shrinks from the window to the bubble's circle at the window's
- * top-right corner, the content fades and sinks towards that point, and the bubble face fades in; unfolding is the
- * same in reverse.
+ * The Compose side of a floating window's motion: it grows in when it opens, shrinks away when it closes, and folds
+ * into a bubble (and back).
  *
- * Where things are drawn depends only on the real size of the Android window, so the picture does not jump when the
- * window manager applies a resize a frame later than the state changes: in a window the content starts at (0, 0), in
- * a window as small as the bubble the content is shifted so that the bubble's own spot lies at (0, 0).
+ * The bubble is a window of its own (see [BubbleHost]), and this window never changes size or place while it folds:
+ * resizing an Android window shows a stale picture for a frame or two, which looked like a blink. While the window
+ * folds, a rounded clip shrinks from the window to the bubble's circle at the window's top-right corner, the content
+ * fades and sinks towards that point, and the bubble's window fades its face in on top. Unfolding is the same in
+ * reverse. Once folded, the window is fully see-through, so nothing about it can be seen to move.
  */
 @Composable
 internal fun FloatingShell(
     state: ShellState,
-    icon: NovaIcon,
     canMinimize: Boolean,
     onMinimize: () -> Unit,
     onSettled: (Boolean) -> Unit,
+    onClosed: () -> Unit,
     content: @Composable () -> Unit,
 ) {
     if (!canMinimize) {
@@ -106,32 +104,45 @@ internal fun FloatingShell(
     val faceRadiusPx = with(density) { (BUBBLE_FACE_DP / 2f).dp.toPx() }
     val cornerPx = with(density) { WINDOW_CORNER_DP.dp.toPx() }
 
-    val progress = remember { Animatable(if (state.minimized) 1f else 0f) }
+    val fold = remember { Animatable(if (state.minimized) 1f else 0f) }
     val settled by rememberUpdatedState(onSettled)
     LaunchedEffect(state.minimized) {
         val target = if (state.minimized) 1f else 0f
-        if (progress.value != target) {
-            progress.animateTo(target, tween(if (state.minimized) FOLD_MS else UNFOLD_MS, easing = FastOutSlowInEasing))
+        if (fold.value != target) {
+            // The bubble's window reads the same number, so both pictures move together.
+            fold.animateTo(target, tween(if (state.minimized) FOLD_MS else UNFOLD_MS, easing = FastOutSlowInEasing)) { state.fold = value }
         }
+        state.fold = target
         settled(state.minimized)
     }
-    val showFace by remember { derivedStateOf { progress.value > 0.01f } }
 
+    // A new window grows in; one that comes back from its bubble unfolds instead.
+    val enter = remember { Animatable(if (state.minimized) 1f else 0f) }
+    LaunchedEffect(Unit) {
+        if (enter.value < 1f) enter.animateTo(1f, tween(ENTER_MS, easing = FastOutSlowInEasing))
+    }
+    val exit = remember { Animatable(0f) }
+    val closed by rememberUpdatedState(onClosed)
+    LaunchedEffect(state.closing) {
+        if (state.closing) {
+            exit.animateTo(1f, tween(EXIT_MS, easing = FastOutLinearInEasing))
+            closed()
+        }
+    }
+
+    // Opening and closing: a small scale about the window's middle, with a fade.
     Box(
-        Modifier
-            .fillMaxSize()
-            .layout { measurable, constraints ->
-                val placeable = measurable.measure(Constraints.fixed(state.fullW.coerceAtLeast(1), state.fullH.coerceAtLeast(1)))
-                val bubbleView = constraints.maxWidth <= bubblePx + 1 && constraints.maxHeight <= bubblePx + 1
-                layout(constraints.maxWidth, constraints.maxHeight) {
-                    if (bubbleView) placeable.place(-state.anchorX, -state.anchorY) else placeable.place(0, 0)
-                }
-            },
+        Modifier.fillMaxSize().graphicsLayer {
+            val scale = (0.93f + 0.07f * enter.value) * (1f - 0.07f * exit.value)
+            scaleX = scale
+            scaleY = scale
+            alpha = enter.value * (1f - exit.value)
+        },
     ) {
-        // The window: clipped to the shrinking shape, faded, and sunk towards the bubble.
+        // Folding: clipped to the shrinking shape and faded.
         Box(
             Modifier.fillMaxSize().graphicsLayer {
-                val p = progress.value
+                val p = fold.value
                 shape = MorphShape(
                     progress = p,
                     faceCx = state.anchorX + bubblePx / 2f,
@@ -143,29 +154,31 @@ internal fun FloatingShell(
                 alpha = 1f - smooth(0.28f, 0.78f, p)
             },
         ) {
+            // ...and sunk towards the bubble.
             Box(
                 Modifier.fillMaxSize().graphicsLayer {
-                    val s = 1f - 0.14f * smooth(0f, 1f, progress.value)
+                    val s = 1f - 0.14f * smooth(0f, 1f, fold.value)
                     scaleX = s
                     scaleY = s
                     transformOrigin = TransformOrigin(
-                        (state.anchorX + bubblePx / 2f) / state.fullW.coerceAtLeast(1),
-                        (state.anchorY + bubblePx / 2f) / state.fullH.coerceAtLeast(1),
+                        (state.anchorX + bubblePx / 2f) / size.width.coerceAtLeast(1f),
+                        (state.anchorY + bubblePx / 2f) / size.height.coerceAtLeast(1f),
                     )
                 },
             ) {
                 CompositionLocalProvider(LocalMinimizeAction provides onMinimize) { content() }
             }
         }
-        if (showFace) {
-            BubbleFace(
-                state = state,
-                icon = icon,
-                progress = { progress.value },
-                modifier = Modifier.offset { IntOffset(state.anchorX, state.anchorY) }.size(BUBBLE_WINDOW_DP.dp),
-            )
-        }
     }
+}
+
+/**
+ * What the bubble's own window shows: the round face. It fades in while the window folds and out while it opens,
+ * following the same number as the window's shell ([ShellState.fold]).
+ */
+@Composable
+internal fun BubbleHost(state: ShellState, icon: NovaIcon) {
+    BubbleFace(state = state, icon = icon, progress = { state.fold }, modifier = Modifier.fillMaxSize())
 }
 
 /** The rounded clip of the morph: the window's rectangle at 0, the bubble's circle at 1. Coordinates are those of the full window. */

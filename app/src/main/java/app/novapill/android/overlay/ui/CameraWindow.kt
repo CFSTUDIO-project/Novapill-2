@@ -287,14 +287,7 @@ internal fun FloatingCameraWindow(handle: FloatingHandle) {
                 onGrid = { NovaGraph.settings.update { it.copy(camGrid = !it.camGrid) } },
                 onFlip = { front = !front },
             )
-            AnimatedVisibility(
-                visible = showSettings,
-                modifier = Modifier.align(Alignment.Center),
-                enter = fadeIn(tween(160)) + slideInVertically(tween(260, easing = FastOutSlowInEasing)) { it / 8 },
-                exit = fadeOut(tween(120)) + slideOutVertically(tween(180)) { it / 8 },
-            ) {
-                CameraSettingsSheet(settings, Modifier.fillMaxSize())
-            }
+            SettingsLayer(showSettings, settings, Modifier.align(Alignment.Center))
         }
         Box(Modifier.fillMaxWidth().padding(top = 8.dp), contentAlignment = Alignment.Center) {
             Segmented(
@@ -640,6 +633,22 @@ private fun TimerButton(seconds: Int, enabled: Boolean, onClick: () -> Unit) {
         } else {
             NovaIconView(NovaIcon.TIMER, NovaColors.Text2, size = 22.dp)
         }
+    }
+}
+
+/**
+ * Slides the settings sheet in over the picture. A function of its own, because AnimatedVisibility called straight
+ * inside the window's column would be taken for the column's version and refused.
+ */
+@Composable
+private fun SettingsLayer(visible: Boolean, settings: NovaSettings, modifier: Modifier) {
+    AnimatedVisibility(
+        visible = visible,
+        modifier = modifier,
+        enter = fadeIn(tween(160)) + slideInVertically(tween(260, easing = FastOutSlowInEasing)) { it / 8 },
+        exit = fadeOut(tween(120)) + slideOutVertically(tween(180)) { it / 8 },
+    ) {
+        CameraSettingsSheet(settings, Modifier.fillMaxSize())
     }
 }
 

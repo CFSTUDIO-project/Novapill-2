@@ -82,7 +82,7 @@ class FloatingManager(private val app: Context, private val diagnostics: Diagnos
     }
 
     fun closeAll() {
-        for (window in windows.values.toList()) window.close()
+        for (window in windows.values.toList()) window.closeNow()
     }
 
     /** A rotation or fold changed the screen: pull every window back inside. */
