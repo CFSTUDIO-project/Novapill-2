@@ -315,6 +315,8 @@ internal class FloatingWindow(
         shell.anchorY = target.y - box.y
         setHandlesVisible(false)
         bubbleTouch?.visibility = View.VISIBLE
+        // The bubble's own touch view speaks for it; the folded-up content must not be read out.
+        compose?.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
         shell.minimized = true
     }
 
@@ -325,10 +327,13 @@ internal class FloatingWindow(
             shell.minimized = false
             setHandlesVisible(true)
             bubbleTouch?.visibility = View.GONE
+            compose?.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_AUTO
             return
         }
         val (sw, sh) = screenPx()
-        val (full, anchor) = FloatingGeometry.expandFromBubble(bubbleBox, box.w, box.h, sw, sh)
+        // The screen may have turned while the window was a bubble: the window must still fit when it opens.
+        val fitted = FloatingGeometry.resize(box.copy(x = FloatingGeometry.MARGIN_PX, y = FloatingGeometry.MARGIN_PX), 0, 0, minW, minH, sw, sh)
+        val (full, anchor) = FloatingGeometry.expandFromBubble(bubbleBox, fitted.w, fitted.h, sw, sh)
         box = full
         shell.anchorX = anchor.x
         shell.anchorY = anchor.y
@@ -337,6 +342,7 @@ internal class FloatingWindow(
         params?.flags = windowFlags()
         setHandlesVisible(true)
         bubbleTouch?.visibility = View.GONE
+        compose?.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_AUTO
         // The window grows first, with the bubble drawn at the very same place on screen; then the shell unfolds it.
         applyBox(shownBox())
         shell.minimized = false
