@@ -35,6 +35,10 @@ internal val WHATS_NEW_V3: List<String> = listOf(
     "Real weather art for your city: clouds, sun, rain, heavy rain, snow and storms move in the pill.",
     "Karaoke lyrics [Beta] (Settings, Music, Lyrics look): the current line lights up letter by letter, with a soft glow, as it is sung. Switch it on or off in Settings or from the lyrics view. Most lyric files only time whole lines, so the letters follow an estimate.",
     "Opening and closing the pill is much smoother: it grows and shrinks in one soft motion, closes without a bounce, and its content appears only once there is room for it.",
+    "Floating Camera (Quick panel): the camera tile opens a window of NOVA PILL's own, with photo and video, a front and back switch, flash, grid, a self-timer and a settings sheet for the picture quality. Photos and videos are saved to the gallery.",
+    "Microphone test (Quick panel, More): a floating window with a live level bar, green when it is quiet and then yellow, orange and red as the sound gets louder, so you can see that the microphone works.",
+    "Every floating window can fold into a round bubble that shows the window's icon (the minus button). Drag the bubble anywhere. It fades when you leave it alone, lights up when you touch it, and a tap opens the window again. Windows also grow in when they open and shrink away when they close.",
+    "Rekam perangkat and Rekam suara (Settings, Screen recorder): two kinds of recording, each on or off. Rekam perangkat records the screen. Rekam suara records the microphone into an audio file, or gives the video your voice when both are on.",
 )
 
 @Composable

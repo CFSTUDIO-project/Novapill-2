@@ -10,6 +10,7 @@ import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.lifecycle.Lifecycle
 import app.novapill.android.NovaGraph
 import app.novapill.android.core.RecError
 import app.novapill.android.core.RecorderMachine
@@ -18,12 +19,20 @@ import app.novapill.android.core.RecorderMachine
  * Invisible helper that shows the system's screen-capture consent dialog (Android requires it for every
  * recording session) and, when the user agrees, hands the result to [RecorderService]. When the optional
  * microphone is on and not yet allowed, it asks for that first.
+ *
+ * For a voice recording ([EXTRA_VOICE_ONLY]) there is no screen to capture: only the microphone permission is asked,
+ * and the service is started from here because Android lets a service keep the microphone only when it was started
+ * while one of the app's screens is visible.
  */
 class RecordConsentActivity : ComponentActivity() {
     private var withMic = false
+    private var voiceOnly = false
+
+    /** The microphone decision of a voice recording, waiting until this screen is on show. */
+    private var voiceReady: Boolean? = null
 
     private val micRequest = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-        askForCapture(granted)
+        proceed(granted)
     }
 
     private val captureRequest = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
@@ -32,18 +41,51 @@ class RecordConsentActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        voiceOnly = intent.getBooleanExtra(EXTRA_VOICE_ONLY, false)
         if (savedInstanceState != null) {
             // Recreated while a dialog is open: the pending launcher delivers its result to this instance.
             withMic = savedInstanceState.getBoolean(STATE_MIC, false)
             return
         }
-        val wantsMic = NovaGraph.settings.settings.value.recMic
+        val wantsMic = voiceOnly || NovaGraph.settings.settings.value.recMic
         val hasMic = checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
         when {
-            !wantsMic -> askForCapture(false)
-            hasMic -> askForCapture(true)
+            !wantsMic -> proceed(false)
+            hasMic -> proceed(true)
             else -> micRequest.launch(Manifest.permission.RECORD_AUDIO)
         }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        val ready = voiceReady ?: return
+        voiceReady = null
+        startVoice(ready)
+    }
+
+    private fun proceed(micAllowed: Boolean) {
+        if (voiceOnly) {
+            // Wait for onResume: the service must be started while this screen is visible.
+            voiceReady = micAllowed
+            if (lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) {
+                voiceReady = null
+                startVoice(micAllowed)
+            }
+        } else {
+            askForCapture(micAllowed)
+        }
+    }
+
+    private fun startVoice(micAllowed: Boolean) {
+        val hub = NovaGraph.recorder
+        if (!micAllowed) {
+            hub.update { RecorderMachine.consentDenied(it) }
+            hub.autoDismissLater()
+        } else if (!RecorderService.startVoice(this)) {
+            hub.update { RecorderMachine.failed(it, RecError.START_FAILED) }
+            hub.autoDismissLater()
+        }
+        finish()
     }
 
     override fun onSaveInstanceState(outState: Bundle) {
@@ -83,7 +125,9 @@ class RecordConsentActivity : ComponentActivity() {
         finish()
     }
 
-    private companion object {
-        const val STATE_MIC = "mic"
+    companion object {
+        /** Boolean extra: record the microphone only, no screen. */
+        const val EXTRA_VOICE_ONLY = "voiceOnly"
+        private const val STATE_MIC = "mic"
     }
 }

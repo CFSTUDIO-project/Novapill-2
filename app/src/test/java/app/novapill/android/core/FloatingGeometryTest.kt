@@ -69,4 +69,79 @@ class FloatingGeometryTest {
         val c = FloatingGeometry.clampPosition(b, sw, sh)
         assertTrue(FloatingGeometry.fitsInside(c, sw, sh))
     }
+
+    @Test
+    fun theBubbleSitsAtTheTopRightCornerOfItsWindow() {
+        val bubble = FloatingGeometry.bubbleAtTopRight(WindowBox(100, 200, 400, 300), 60)
+        assertEquals(WindowBox(440, 200, 60, 60), bubble)
+    }
+
+    @Test
+    fun aWindowOpensRightAndDownFromItsBubbleWhenThereIsRoom() {
+        val bubble = WindowBox(100, 200, 60, 60)
+        val (full, anchor) = FloatingGeometry.expandFromBubble(bubble, 400, 300, sw, sh)
+        assertEquals(WindowBox(100, 200, 400, 300), full)
+        assertEquals(WindowPoint(0, 0), anchor)
+    }
+
+    @Test
+    fun aBubbleAtTheRightEdgeOpensLeftSoItsWindowStaysOnScreen() {
+        val bubble = WindowBox(1000, 200, 60, 60)
+        val (full, anchor) = FloatingGeometry.expandFromBubble(bubble, 400, 300, sw, sh)
+        assertEquals(WindowBox(660, 200, 400, 300), full)
+        assertEquals(WindowPoint(340, 0), anchor)
+    }
+
+    @Test
+    fun aBubbleAtTheBottomOpensUpward() {
+        val bubble = WindowBox(100, 2300, 60, 60)
+        val (full, anchor) = FloatingGeometry.expandFromBubble(bubble, 400, 300, sw, sh)
+        assertEquals(WindowBox(100, 2060, 400, 300), full)
+        assertEquals(WindowPoint(0, 240), anchor)
+    }
+
+    @Test
+    fun aBubbleInTheBottomRightCornerOpensUpAndLeft() {
+        val bubble = WindowBox(1000, 2300, 60, 60)
+        val (full, anchor) = FloatingGeometry.expandFromBubble(bubble, 400, 300, sw, sh)
+        assertEquals(WindowBox(660, 2060, 400, 300), full)
+        assertEquals(WindowPoint(340, 240), anchor)
+    }
+
+    @Test
+    fun aWindowLargerThanTheScreenIsShrunkToFit() {
+        val bubble = WindowBox(500, 500, 60, 60)
+        val (full, anchor) = FloatingGeometry.expandFromBubble(bubble, 5_000, 5_000, sw, sh)
+        assertEquals(WindowBox(m, m, sw - 2 * m, sh - 2 * m), full)
+        assertTrue(FloatingGeometry.fitsInside(full, sw, sh))
+        assertEquals(WindowPoint(500 - m, 500 - m), anchor)
+    }
+
+    @Test
+    fun theBubbleAlwaysLiesInsideTheWindowThatOpensAroundIt() {
+        val size = 60
+        for (x in m..(sw - m - size) step 101) {
+            for (y in m..(sh - m - size) step 211) {
+                val bubble = WindowBox(x, y, size, size)
+                val (full, anchor) = FloatingGeometry.expandFromBubble(bubble, 700, 900, sw, sh)
+                assertTrue("window off screen for bubble at $x,$y", FloatingGeometry.fitsInside(full, sw, sh))
+                assertTrue("anchor x $anchor for bubble at $x,$y", anchor.x >= 0 && anchor.x + size <= full.w)
+                assertTrue("anchor y $anchor for bubble at $x,$y", anchor.y >= 0 && anchor.y + size <= full.h)
+                assertEquals(bubble.x, full.x + anchor.x)
+                assertEquals(bubble.y, full.y + anchor.y)
+            }
+        }
+    }
+
+    @Test
+    fun foldingAndOpeningAgainReturnsToTheSameWindowWhenThereIsRoom() {
+        val original = WindowBox(120, 300, 600, 800)
+        val bubble = FloatingGeometry.bubbleAtTopRight(original, 60)
+        val (full, _) = FloatingGeometry.expandFromBubble(bubble, original.w, original.h, sw, sh)
+        assertTrue(FloatingGeometry.fitsInside(full, sw, sh))
+        assertEquals(original.w, full.w)
+        assertEquals(original.h, full.h)
+        assertEquals(bubble.right, full.right)
+        assertEquals(bubble.y, full.y)
+    }
 }

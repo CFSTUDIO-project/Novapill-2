@@ -1,5 +1,20 @@
 # Changelog
 
+## 3.0.1 (2026-12-08)
+
+Version code 4. A test build: it compiles and its logic is unit-tested on GitHub Actions, but the camera, the microphone and the bubbles have not been run on a phone yet.
+
+### Added
+- Floating camera: the Camera tile opens a window of its own with photo and video, a front and back switch, flash and torch, grid lines, a self-timer, pinch zoom, tap to focus and a settings sheet (photo size, photo quality, video quality, sound, mirrored selfies). Photos and videos are saved to the gallery (DCIM/NOVA-PILL). The camera is released while the window is a bubble, unless a video is recording.
+- Microphone test (Quick panel, More): a floating window with a live level bar, green when quiet and then yellow, orange and red as the sound gets louder, and a note when the microphone delivers silence.
+- Every floating window can fold into a round bubble with the window's icon. The bubble is dragged anywhere, is half transparent while untouched and lit while touched, and a tap opens the window again. A bubble shows a red mark while a video is recording behind it.
+- Rekam perangkat and Rekam suara (Settings, Screen recorder): two recording modes, each on or off. Rekam suara alone records the microphone into an audio file in Recordings/NOVA-PILL; with Rekam perangkat on as well the video has sound.
+- Floating windows grow in when they open and shrink away when they close.
+
+### Changed
+- The bubble is a window of its own and the big window never changes size or place while it can be seen. Resizing the one window had shown a stale picture for a frame or two as a blink.
+- The Record tile and the recorder card say what they record (screen or voice).
+
 ## 3.0.0-beta.1 (2026-12-06, pre-release)
 
 The first test build of V3. Version code 3. Settings schema 3; settings saved by 1.0 and 2.0 migrate automatically. Published as a GitHub pre-release; it has been built and unit-tested on GitHub Actions but not yet run on a phone.

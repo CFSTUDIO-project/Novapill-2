@@ -36,7 +36,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.novapill.android.core.CardKind
+import app.novapill.android.core.RecKind
 import app.novapill.android.core.RecPhase
+import app.novapill.android.core.RecordMode
 import app.novapill.android.core.StopwatchPhase
 import app.novapill.android.core.StorageFormat
 import app.novapill.android.core.TimeFormat
@@ -521,16 +523,22 @@ private fun recordTile(ui: IslandUi, actions: IslandActions): Tile {
     val capture = ui.record?.capture
     val phase = capture?.phase ?: RecPhase.IDLE
     val waitingForSystem = phase == RecPhase.PREPARING && (capture?.countdownLeft ?: 0) == 0
+    // A session that is running decides what the tile says; otherwise the two switches in Settings do.
+    val voice = if (capture != null && capture.busy) capture.kind == RecKind.VOICE else ui.tools.recordMode == RecordMode.VOICE
     val label = when (phase) {
         RecPhase.RECORDING -> "Stop"
         RecPhase.PREPARING -> if (waitingForSystem) "Starting" else "Cancel"
         RecPhase.STOPPING -> "Saving"
-        RecPhase.IDLE, RecPhase.SAVED, RecPhase.ERROR -> "Record"
+        RecPhase.IDLE, RecPhase.SAVED, RecPhase.ERROR -> if (voice) "Voice" else "Record"
     }
     return Tile(
-        icon = if (phase == RecPhase.RECORDING) NovaIcon.STOP else NovaIcon.RECORD,
+        icon = when {
+            phase == RecPhase.RECORDING -> NovaIcon.STOP
+            voice -> NovaIcon.MIC
+            else -> NovaIcon.RECORD
+        },
         label = label,
-        description = "Screen recording, $label",
+        description = (if (voice) "Voice recording, " else "Screen recording, ") + label,
         active = ui.tools.recorderBusy,
         enabled = phase != RecPhase.STOPPING && !waitingForSystem,
         onClick = { actions.toggleScreenRecording() },

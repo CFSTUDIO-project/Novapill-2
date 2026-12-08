@@ -130,9 +130,27 @@ internal fun ScreenRecorderPage(nav: SettingsNav) {
     val s = rememberSettings()
     ScreenScaffold(title = "Screen recorder", onBack = nav.back) {
         Note(
-            "Records the screen into a video. Android asks you to allow screen capture every single time, and shows its own recording " +
-                "indicator while it runs. Videos are saved in Movies/NOVA-PILL.",
+            "Two kinds of recording, each on or off. Rekam perangkat records the screen into a video. Rekam suara records the microphone " +
+                "into an audio file. Videos are saved in Movies/NOVA-PILL and voice recordings in Recordings/NOVA-PILL.",
         )
+
+        SectionLabel("Modes")
+        SwitchRow(
+            "Rekam perangkat",
+            s.recDevice,
+            { v -> save { it.copy(recDevice = v) } },
+            "Records what is on the screen into a video. Android asks you to allow screen capture every single time, and shows its own recording indicator while it runs.",
+        )
+        SwitchRow(
+            "Rekam suara",
+            s.recMic,
+            { v -> save { it.copy(recMic = v) } },
+            "Records the microphone. On its own it makes an audio file and the screen is not captured. With Rekam perangkat on as well, the video has your voice. Asks for the microphone permission when you start.",
+        )
+        if (!s.recDevice && !s.recMic) {
+            Note("Both are off, so the Record tile has nothing to record. Turn one of them on.")
+        }
+        Note("Sound from other apps cannot be recorded by NOVA PILL. That would need a different, more restricted Android feature.")
 
         SectionLabel("Video")
         SegmentedRow(
@@ -148,15 +166,6 @@ internal fun ScreenRecorderPage(nav: SettingsNav) {
             selected = NovaSettings.REC_FPS_CHOICES.indexOf(s.recFps).coerceAtLeast(0),
             onSelect = { i -> save { it.copy(recFps = NovaSettings.REC_FPS_CHOICES[i]) } },
         )
-
-        SectionLabel("Sound")
-        SwitchRow(
-            "Record the microphone",
-            s.recMic,
-            { v -> save { it.copy(recMic = v) } },
-            "Asks for the microphone permission when you start. If it is refused, the video is recorded without sound and the pill says so.",
-        )
-        Note("Sound from other apps cannot be recorded by NOVA PILL. That would need a different, more restricted Android feature.")
 
         SectionLabel("Start and stop")
         SegmentedRow(

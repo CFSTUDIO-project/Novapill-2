@@ -45,6 +45,12 @@ enum class RecKind { SCREEN, VOICE }
 object VoiceNames {
     const val MIME = "audio/mp4"
 
+    /**
+     * The shared folder voice recordings go to, under which sits the NOVA-PILL folder. Android 12 added Recordings;
+     * before that, Music is the audio folder that fits.
+     */
+    fun directory(sdkInt: Int): String = if (sdkInt >= 31) "Recordings" else "Music"
+
     fun fileName(epochMs: Long, zone: TimeZone = TimeZone.getDefault()): String {
         val format = SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US)
         format.timeZone = zone

@@ -2,6 +2,7 @@ package app.novapill.android.overlay
 
 import app.novapill.android.core.CardKind
 import app.novapill.android.core.CountdownState
+import app.novapill.android.core.RecordMode
 import app.novapill.android.core.RecorderUi
 import app.novapill.android.core.StopwatchState
 import app.novapill.android.lyrics.LyricsState
@@ -49,6 +50,8 @@ data class ToolsUi(
     val floatingOpen: Set<FloatingKind> = emptySet(),
     /** The screen recorder is preparing, recording or stopping. */
     val recorderBusy: Boolean = false,
+    /** What a press on the Record tile starts, from the switches Rekam perangkat and Rekam suara. */
+    val recordMode: RecordMode = RecordMode.DEVICE,
     /** The control sheet (Volume, Display, Internet, Bluetooth, Focus) that covers the Quick panel, or null. */
     val sheet: ControlSheet? = null,
     /** What the system reports for the controls, read from Android and never assumed. */

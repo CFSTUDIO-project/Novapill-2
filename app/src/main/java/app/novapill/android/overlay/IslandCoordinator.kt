@@ -11,10 +11,13 @@ import app.novapill.android.R
 import app.novapill.android.core.CardKind
 import app.novapill.android.core.IslandStateMachine
 import app.novapill.android.core.MediaPlayState
+import app.novapill.android.core.RecKind
 import app.novapill.android.core.RecPhase
+import app.novapill.android.core.RecordMode
 import app.novapill.android.core.StateInputs
 import app.novapill.android.core.StopwatchPhase
 import app.novapill.android.core.TimerPhase
+import app.novapill.android.core.VoiceNames
 import app.novapill.android.lyrics.LyricsState
 import app.novapill.android.lyrics.LyricsSync
 import app.novapill.android.lyrics.TrackMatcher
@@ -248,6 +251,7 @@ class IslandCoordinator(
         calculatorOpen = g.floating.calculatorOpen.value,
         floatingOpen = g.floating.open.value,
         recorderBusy = g.recorder.state.value.busy,
+        recordMode = RecordMode.of(s.recDevice, s.recMic),
         sheet = toolsSheet,
         controls = g.controls.state.value,
     )
@@ -776,30 +780,41 @@ class IslandCoordinator(
         haptic()
         if (g.recorder.state.value.busy) {
             g.recorder.requestStop()
-        } else if (!g.recorder.requestStart()) {
-            showNotice(context.getString(R.string.rec_cannot_start))
-            return
+        } else {
+            val s = settings()
+            val mode = RecordMode.of(s.recDevice, s.recMic)
+            if (mode == RecordMode.NONE) {
+                showNotice(context.getString(R.string.rec_no_mode))
+                return
+            }
+            // Rekam suara on its own records the microphone to an audio file and never asks to capture the screen.
+            if (!g.recorder.requestStart(voiceOnly = mode == RecordMode.VOICE)) {
+                showNotice(context.getString(R.string.rec_cannot_start))
+                return
+            }
         }
         // The system consent dialog (or the saving step) must not be covered by an open panel.
         collapse()
     }
 
     override fun recorderOpenSaved() {
-        val raw = g.recorder.state.value.savedUri ?: return
+        val saved = g.recorder.state.value
+        val raw = saved.savedUri ?: return
+        val voice = saved.kind == RecKind.VOICE
         val uri = Uri.parse(raw)
         if (uri.scheme != "content") {
-            // Android 8 and 9 keep the file in the app's own movie folder; there is no shareable address for it.
-            showNotice(context.getString(R.string.rec_saved_folder_only))
+            // Android 8 and 9 keep the file in the app's own folder; there is no shareable address for it.
+            showNotice(context.getString(if (voice) R.string.rec_voice_saved_folder_only else R.string.rec_saved_folder_only))
             return
         }
         val view = Intent(Intent.ACTION_VIEW)
-            .setDataAndType(uri, "video/mp4")
+            .setDataAndType(uri, if (voice) VoiceNames.MIME else "video/mp4")
             .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         if (IntentLauncher.start(context, view)) {
             g.recorder.dismiss()
             collapse()
         } else {
-            showNotice(context.getString(R.string.rec_no_viewer))
+            showNotice(context.getString(if (voice) R.string.rec_no_audio_viewer else R.string.rec_no_viewer))
         }
     }
 
