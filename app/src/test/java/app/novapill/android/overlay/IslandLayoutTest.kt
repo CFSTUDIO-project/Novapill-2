@@ -1,8 +1,10 @@
 package app.novapill.android.overlay
 
 import app.novapill.android.core.CardKind
+import app.novapill.android.settings.IslandStyle
 import app.novapill.android.settings.NovaSettings
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -67,9 +69,9 @@ class IslandLayoutTest {
     @Test
     fun expandedHeightsStayWithinTheSpecRange() {
         fun h(req: LayoutRequest) = IslandLayout.size(req, s, portrait).heightDp
-        assertEquals(194f, h(LayoutRequest(PillKind.EXPANDED, CardKind.MEDIA, cardCount = 1)), 0.01f)
-        assertEquals(252f, h(LayoutRequest(PillKind.EXPANDED, CardKind.MEDIA, showVolume = true, cardCount = 2)), 0.01f)
-        assertEquals(304f, h(LayoutRequest(PillKind.EXPANDED, CardKind.MEDIA, lyricsOpen = true, showVolume = true, cardCount = 2)), 0.01f)
+        assertEquals(184f, h(LayoutRequest(PillKind.EXPANDED, CardKind.MEDIA, cardCount = 1)), 0.01f)
+        assertEquals(234f, h(LayoutRequest(PillKind.EXPANDED, CardKind.MEDIA, showVolume = true, cardCount = 2)), 0.01f)
+        assertEquals(250f, h(LayoutRequest(PillKind.EXPANDED, CardKind.MEDIA, lyricsOpen = true, showVolume = true, cardCount = 2)), 0.01f)
         assertEquals(148f, h(LayoutRequest(PillKind.EXPANDED, CardKind.TIMER)), 0.01f)
         assertTrue(h(LayoutRequest(PillKind.EXPANDED, CardKind.TOOLS, cardCount = 3)) <= 330f)
         assertEquals(IslandLayout.QUICK_PANEL_BODY_DP, h(LayoutRequest(PillKind.EXPANDED, CardKind.TOOLS)), 0.01f)
@@ -109,5 +111,67 @@ class IslandLayoutTest {
         assertEquals(176f * 0.86f, compact, 0.01f)
         assertEquals(176f, IslandLayout.collapsedWidth(s.copy(lsCompact = false), land), 0.01f)
         assertEquals(220f, IslandLayout.collapsedWidth(s.copy(lsIndependent = true, lsWidthDp = 220, lsCompact = false), land), 0.01f)
+    }
+
+    @Test
+    fun windowFrameCoversEveryKindWithItsPads() {
+        val frame = IslandLayout.windowFrame(s, portrait, 0f, false)
+        for (kind in PillKind.entries) {
+            val size = IslandLayout.size(LayoutRequest(kind, if (kind == PillKind.EXPANDED) CardKind.TOOLS else null), s, portrait)
+            val p = IslandLayout.placement(size, s, portrait)
+            assertTrue(p.leftDp >= frame.leftDp + IslandLayout.WINDOW_PAD_H_DP - 0.01f)
+            assertTrue(p.leftDp + size.widthDp <= frame.leftDp + frame.widthDp - IslandLayout.WINDOW_PAD_H_DP + 0.01f)
+        }
+        assertEquals(frame.topDp, IslandLayout.placement(IslandLayout.size(LayoutRequest(PillKind.IDLE), s, portrait), s, portrait).topDp, 0.01f)
+    }
+
+    @Test
+    fun lyricsCardIsWiderAndLowerInLandscape() {
+        val land = ScreenInfo(860f, 400f, 2.75f, true, 0f, null)
+        val lyrics = IslandLayout.size(LayoutRequest(PillKind.EXPANDED, CardKind.MEDIA, lyricsOpen = true), s, land)
+        assertEquals(IslandLayout.LYRICS_CARD_LANDSCAPE_DP, lyrics.heightDp, 0.01f)
+        assertEquals(460f, lyrics.widthDp, 0.01f)
+        // The player card keeps its ordinary width in landscape.
+        val player = IslandLayout.size(LayoutRequest(PillKind.EXPANDED, CardKind.MEDIA), s, land)
+        assertTrue(player.widthDp < lyrics.widthDp)
+        // Portrait is unchanged.
+        val portraitLyrics = IslandLayout.size(LayoutRequest(PillKind.EXPANDED, CardKind.MEDIA, lyricsOpen = true), s, portrait)
+        assertEquals(IslandLayout.LYRICS_CARD_DP, portraitLyrics.heightDp, 0.01f)
+        assertEquals(344f, portraitLyrics.widthDp, 0.01f)
+    }
+
+    @Test
+    fun windowFrameCoversTheLandscapeLyricsCard() {
+        val land = ScreenInfo(860f, 400f, 2.75f, true, 0f, null)
+        val frame = IslandLayout.windowFrame(s, land, 0f, false)
+        val size = IslandLayout.size(LayoutRequest(PillKind.EXPANDED, CardKind.MEDIA, lyricsOpen = true), s, land)
+        val p = IslandLayout.placement(size, s, land)
+        assertTrue(p.leftDp >= frame.leftDp + IslandLayout.WINDOW_PAD_H_DP - 0.01f)
+        assertTrue(p.leftDp + size.widthDp <= frame.leftDp + frame.widthDp - IslandLayout.WINDOW_PAD_H_DP + 0.01f)
+    }
+
+    @Test
+    fun windowFrameDoesNotDependOnTheCurrentKind() {
+        // The frame is computed from every kind at once, so two calls (before and after a collapse) agree exactly.
+        val a = IslandLayout.windowFrame(s, portrait, 0f, false)
+        val b = IslandLayout.windowFrame(s, portrait, 0f, false)
+        assertEquals(a, b)
+    }
+
+    @Test
+    fun notchHangsFromTheTopEdgeAndGetsEars() {
+        val plain = IslandLayout.size(LayoutRequest(PillKind.COMPACT), s, portrait)
+        val notch = IslandLayout.size(LayoutRequest(PillKind.COMPACT, notch = true), s, portrait)
+        assertEquals(plain.widthDp + 2f * IslandLayout.NOTCH_EAR_DP, notch.widthDp, 0.01f)
+        assertEquals(0f, IslandLayout.placement(notch, s.copy(topOffsetDp = 40), portrait, true).topDp, 0.01f)
+        assertTrue(IslandLayout.placement(plain, s.copy(topOffsetDp = 40), portrait, false).topDp >= 40f)
+    }
+
+    @Test
+    fun notchIsAutomaticInLandscapeUnlessTurnedOff() {
+        assertTrue(s.notchActive(true))
+        assertFalse(s.notchActive(false))
+        assertFalse(s.copy(notchInLandscape = false).notchActive(true))
+        assertTrue(s.copy(islandStyle = IslandStyle.NOTCH, notchInLandscape = false).notchActive(false))
     }
 }

@@ -36,12 +36,14 @@ import app.novapill.android.MainActivity
 import app.novapill.android.NovaGraph
 import app.novapill.android.R
 import app.novapill.android.core.RecError
+import app.novapill.android.core.RecKind
 import app.novapill.android.core.RecNote
 import app.novapill.android.core.RecPhase
 import app.novapill.android.core.RecorderMachine
 import app.novapill.android.core.RecordingNames
 import app.novapill.android.core.RecordingProfile
 import app.novapill.android.core.VideoProfile
+import app.novapill.android.core.VoiceNames
 import app.novapill.android.service.NotificationChannels
 import app.novapill.android.settings.NovaSettings
 import kotlinx.coroutines.CoroutineScope
@@ -57,12 +59,16 @@ import java.io.FileOutputStream
 import java.io.IOException
 
 /**
- * Records the screen. Order matters and follows the platform rules:
+ * Records the screen, or only the voice. Order matters and follows the platform rules:
  * 1. the consent dialog already ran (see [RecordConsentActivity]);
  * 2. this service enters the foreground with type mediaProjection (plus microphone only when allowed);
  * 3. only then the projection is created and its callback registered, before the virtual display exists;
  * 4. MediaRecorder + VirtualDisplay write to MediaStore (Android 10+) or an app folder (older Android).
  * Nothing is reported as recording until the encoder has really started, and an empty file is deleted.
+ *
+ * A voice recording ("Rekam suara" on its own) skips the projection: the service enters the foreground with type
+ * microphone, started from a visible screen so Android lets it keep the microphone, and the encoder writes an audio
+ * file (AAC in an m4a) to the shared Recordings folder.
  */
 class RecorderService : Service() {
     private val main = Handler(Looper.getMainLooper())
@@ -77,11 +83,15 @@ class RecorderService : Service() {
     private var countdownJob: Job? = null
     private var finishing = false
 
+    /** The running session records the microphone only, no screen. */
+    private var voice = false
+
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         when (intent?.action) {
             ACTION_START -> handleStart(intent)
+            ACTION_START_VOICE -> handleStartVoice()
             ACTION_STOP -> finishRecording(byUser = true)
             else -> stopSelf()
         }
@@ -99,6 +109,7 @@ class RecorderService : Service() {
     // ---- start ----
 
     private fun handleStart(intent: Intent) {
+        voice = false
         val withMic = intent.getBooleanExtra(EXTRA_MIC, false) &&
             checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
         // A foreground notification must exist within seconds of startForegroundService(): do it first.
@@ -154,13 +165,80 @@ class RecorderService : Service() {
         }
     }
 
-    private fun enterForeground(withMic: Boolean): Boolean {
+    private fun handleStartVoice() {
+        voice = true
+        // A foreground notification must exist within seconds of startForegroundService(): do it first.
+        if (!enterForeground(withMic = true, screen = false)) {
+            fail(RecError.START_FAILED)
+            return
+        }
+        if (recorder != null) return // a second start while recording is ignored
+        val settings = NovaGraph.settings.settings.value
+        hub.update { if (it.phase == RecPhase.PREPARING) it else RecorderMachine.requested(it, RecKind.VOICE) }
+        hub.update { RecorderMachine.consentGranted(it, settings.recCountdownSec, withMic = true) }
+        if (settings.recCountdownSec <= 0) {
+            beginVoice()
+        } else {
+            countdownJob = scope.launch {
+                for (left in settings.recCountdownSec downTo 1) {
+                    hub.update { RecorderMachine.countdown(it, left) }
+                    delay(1_000L)
+                }
+                beginVoice()
+            }
+        }
+    }
+
+    private fun beginVoice() {
+        val error = startVoiceEncoder()
+        if (error != null) {
+            fail(error)
+            return
+        }
+        hub.update { RecorderMachine.started(it, SystemClock.elapsedRealtime()) }
+        notifyRecording(startedAtWallMs = System.currentTimeMillis())
+    }
+
+    /** Returns null when the encoder is running; otherwise the reason it could not start (everything is cleaned up). */
+    private fun startVoiceEncoder(): RecError? {
+        val target = try {
+            Output.create(this, VoiceNames.fileName(System.currentTimeMillis()), audio = true)
+        } catch (e: IOException) {
+            NovaGraph.diagnostics.error("recorder", e)
+            return RecError.STORAGE_FAILED
+        } catch (e: SecurityException) {
+            NovaGraph.diagnostics.error("recorder", e)
+            return RecError.STORAGE_FAILED
+        }
+        val rec = createRecorder()
+        try {
+            rec.setAudioSource(MediaRecorder.AudioSource.MIC)
+            rec.setOutputFormat(MediaRecorder.OutputFormat.MPEG_4)
+            rec.setAudioEncoder(MediaRecorder.AudioEncoder.AAC)
+            rec.setAudioEncodingBitRate(AUDIO_BITRATE)
+            rec.setAudioSamplingRate(AUDIO_SAMPLE_RATE)
+            rec.setOutputFile(target.descriptor)
+            rec.prepare()
+            rec.start()
+            recorder = rec
+            output = target
+            return null
+        } catch (e: IOException) {
+            return abortAttempt(rec, target, e)
+        } catch (e: RuntimeException) {
+            // The microphone may be busy (a call) or refused: MediaRecorder reports it as a RuntimeException.
+            return abortAttempt(rec, target, e)
+        }
+    }
+
+    private fun enterForeground(withMic: Boolean, screen: Boolean = true): Boolean {
         val notification = buildNotification(startedAtWallMs = null, stopping = false)
         return try {
             if (Build.VERSION.SDK_INT >= 29) {
-                var type = ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION
+                var type = if (screen) ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION else 0
                 if (withMic && Build.VERSION.SDK_INT >= 30) type = type or ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE
-                ServiceCompat.startForeground(this, NOTIFICATION_ID, notification, type)
+                // Android 10 has no microphone type: a voice-only service just takes the types of the manifest.
+                if (type != 0) ServiceCompat.startForeground(this, NOTIFICATION_ID, notification, type) else startForeground(NOTIFICATION_ID, notification)
             } else {
                 startForeground(NOTIFICATION_ID, notification)
             }
@@ -390,12 +468,12 @@ class RecorderService : Service() {
         )
         val text = when {
             stopping -> R.string.rec_notification_stopping
-            startedAtWallMs != null -> R.string.rec_notification_recording
+            startedAtWallMs != null -> if (voice) R.string.rec_voice_notification_recording else R.string.rec_notification_recording
             else -> R.string.rec_notification_preparing
         }
         val builder = NotificationCompat.Builder(this, NotificationChannels.RECORDING)
             .setSmallIcon(R.drawable.ic_stat_nova)
-            .setContentTitle(getString(R.string.rec_notification_title))
+            .setContentTitle(getString(if (voice) R.string.rec_voice_notification_title else R.string.rec_notification_title))
             .setContentText(getString(text))
             .setOngoing(true)
             .setOnlyAlertOnce(true)
@@ -429,13 +507,17 @@ class RecorderService : Service() {
         return Triple(metrics.widthPixels, metrics.heightPixels, metrics.densityDpi)
     }
 
-    /** Where the video goes: a pending MediaStore row on Android 10+, a file in the app's movie folder before. */
+    /**
+     * Where the video (or the voice) goes: a pending MediaStore row on Android 10+, a file in the app's movie (or
+     * music) folder before.
+     */
     private class Output(
         val name: String,
         private val uri: Uri?,
         private val file: File?,
         private val pfd: ParcelFileDescriptor?,
         private val stream: FileOutputStream?,
+        private val mime: String,
     ) {
         val descriptor: FileDescriptor = pfd?.fileDescriptor ?: requireNotNull(stream) { "no output stream" }.fd
 
@@ -448,15 +530,15 @@ class RecorderService : Service() {
             }
         }
 
-        /** Makes the video visible and checks that it has a duration. Returns its Uri, or null when it is empty. */
+        /** Makes the file visible and checks that it has a duration. Returns its Uri, or null when it is empty. */
         fun publishIfValid(context: Context): Uri? {
             if (uri != null) {
-                val values = ContentValues().apply { put(MediaStore.Video.Media.IS_PENDING, 0) }
+                val values = ContentValues().apply { put(MediaStore.MediaColumns.IS_PENDING, 0) }
                 context.contentResolver.update(uri, values, null, null)
             }
             if (!hasDuration(context)) return null
             if (file != null) {
-                MediaScannerConnection.scanFile(context, arrayOf(file.path), arrayOf("video/mp4"), null)
+                MediaScannerConnection.scanFile(context, arrayOf(file.path), arrayOf(mime), null)
             }
             return uri ?: Uri.fromFile(file)
         }
@@ -488,35 +570,43 @@ class RecorderService : Service() {
         }
 
         companion object {
-            fun create(context: Context, name: String): Output {
+            fun create(context: Context, name: String, audio: Boolean = false): Output {
+                val mime = if (audio) VoiceNames.MIME else "video/mp4"
                 if (Build.VERSION.SDK_INT >= 29) {
+                    val folder = if (audio) VoiceNames.directory(Build.VERSION.SDK_INT) else Environment.DIRECTORY_MOVIES
                     val values = ContentValues().apply {
-                        put(MediaStore.Video.Media.DISPLAY_NAME, name)
-                        put(MediaStore.Video.Media.MIME_TYPE, "video/mp4")
-                        put(MediaStore.Video.Media.RELATIVE_PATH, "${Environment.DIRECTORY_MOVIES}/${RecordingNames.FOLDER}")
-                        put(MediaStore.Video.Media.IS_PENDING, 1)
+                        put(MediaStore.MediaColumns.DISPLAY_NAME, name)
+                        put(MediaStore.MediaColumns.MIME_TYPE, mime)
+                        put(MediaStore.MediaColumns.RELATIVE_PATH, "$folder/${RecordingNames.FOLDER}")
+                        put(MediaStore.MediaColumns.IS_PENDING, 1)
                     }
                     val resolver = context.contentResolver
-                    val uri = resolver.insert(MediaStore.Video.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY), values)
-                        ?: throw IOException("MediaStore refused the new video")
+                    val collection = if (audio) {
+                        MediaStore.Audio.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY)
+                    } else {
+                        MediaStore.Video.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY)
+                    }
+                    val uri = resolver.insert(collection, values)
+                        ?: throw IOException("MediaStore refused the new file")
                     val pfd = resolver.openFileDescriptor(uri, "w")
                     if (pfd == null) {
                         resolver.delete(uri, null, null)
                         throw IOException("MediaStore did not open the output")
                     }
-                    return Output(name, uri, null, pfd, null)
+                    return Output(name, uri, null, pfd, null, mime)
                 }
-                val root = context.getExternalFilesDir(Environment.DIRECTORY_MOVIES) ?: context.filesDir
+                val root = context.getExternalFilesDir(if (audio) Environment.DIRECTORY_MUSIC else Environment.DIRECTORY_MOVIES) ?: context.filesDir
                 val dir = File(root, RecordingNames.FOLDER)
                 if (!dir.exists() && !dir.mkdirs()) throw IOException("Could not create ${dir.path}")
                 val file = File(dir, name)
-                return Output(name, null, file, null, FileOutputStream(file))
+                return Output(name, null, file, null, FileOutputStream(file), mime)
             }
         }
     }
 
     companion object {
         private const val ACTION_START = "app.novapill.android.record.START"
+        private const val ACTION_START_VOICE = "app.novapill.android.record.START_VOICE"
         private const val ACTION_STOP = "app.novapill.android.record.STOP"
         private const val EXTRA_RESULT_CODE = "resultCode"
         private const val EXTRA_DATA = "data"
@@ -532,6 +622,21 @@ class RecorderService : Service() {
                 .putExtra(EXTRA_RESULT_CODE, resultCode)
                 .putExtra(EXTRA_DATA, data)
                 .putExtra(EXTRA_MIC, withMic)
+            return try {
+                ContextCompat.startForegroundService(context, intent)
+                true
+            } catch (e: IllegalStateException) {
+                NovaGraph.diagnostics.error("recorder", e)
+                false
+            } catch (e: SecurityException) {
+                NovaGraph.diagnostics.error("recorder", e)
+                false
+            }
+        }
+
+        /** Starts a voice-only recording. Call it while a screen of the app is visible; Android then lets the service keep the microphone. */
+        fun startVoice(context: Context): Boolean {
+            val intent = Intent(context, RecorderService::class.java).setAction(ACTION_START_VOICE)
             return try {
                 ContextCompat.startForegroundService(context, intent)
                 true

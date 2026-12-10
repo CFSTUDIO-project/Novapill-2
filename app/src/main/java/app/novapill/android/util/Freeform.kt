@@ -5,6 +5,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.Rect
+import app.novapill.android.core.PxRect
 import kotlin.math.roundToInt
 
 /** What happened when an app was opened with the "floating" option. Shown to the user, never hidden. */
@@ -27,14 +28,19 @@ object Freeform {
         screenWidthPx: Int,
         screenHeightPx: Int,
     ): FreeformOutcome {
-        if (!supported(context)) {
-            return if (IntentLauncher.start(context, intent)) FreeformOutcome.OPENED_NORMALLY else FreeformOutcome.FAILED
-        }
         val w = (screenWidthPx * widthPct / 100f).roundToInt()
         val h = (screenHeightPx * heightPct / 100f).roundToInt()
         val left = (screenWidthPx - w) / 2
         val top = (screenHeightPx - h) / 2
-        val options = ActivityOptions.makeBasic().setLaunchBounds(Rect(left, top, left + w, top + h))
+        return launchInBounds(context, intent, PxRect(left, top, left + w, top + h))
+    }
+
+    /** Same request with an exact window rectangle in screen pixels. */
+    fun launchInBounds(context: Context, intent: Intent, bounds: PxRect): FreeformOutcome {
+        if (!supported(context)) {
+            return if (IntentLauncher.start(context, intent)) FreeformOutcome.OPENED_NORMALLY else FreeformOutcome.FAILED
+        }
+        val options = ActivityOptions.makeBasic().setLaunchBounds(Rect(bounds.left, bounds.top, bounds.right, bounds.bottom))
         return try {
             context.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK), options.toBundle())
             FreeformOutcome.FREEFORM_REQUESTED

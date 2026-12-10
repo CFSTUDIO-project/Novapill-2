@@ -29,6 +29,12 @@ data class WeatherInfo(
     val fetchedAtMs: Long,
     /** Which settings produced this reading, so changing the city invalidates the cache. */
     val source: String,
+    /** Rain, showers and snow in the last hour (mm), as measured by the weather service. */
+    val precipMm: Double = 0.0,
+    /** Cloud cover in percent, or -1 when the service did not say. */
+    val cloudCover: Int = -1,
+    val apparentC: Double? = null,
+    val windKmh: Double? = null,
 )
 
 sealed interface WeatherState {
@@ -102,7 +108,7 @@ class WeatherRepository(
         val url = "https://api.open-meteo.com/v1/forecast".toHttpUrl().newBuilder()
             .addQueryParameter("latitude", "%.2f".format(java.util.Locale.ROOT, place.lat))
             .addQueryParameter("longitude", "%.2f".format(java.util.Locale.ROOT, place.lon))
-            .addQueryParameter("current", "temperature_2m,weather_code,is_day")
+            .addQueryParameter("current", "temperature_2m,weather_code,is_day,precipitation,cloud_cover,apparent_temperature,wind_speed_10m")
             .addQueryParameter("timezone", "auto")
             .build()
         val current = getJson(url).asJsonMap()?.get("current").asJsonMap()
@@ -110,7 +116,18 @@ class WeatherRepository(
         val temp = current.jsonDouble("temperature_2m") ?: return@withContext WeatherState.Unavailable("Weather unavailable")
         val code = current.jsonInt("weather_code") ?: -1
         val isDay = (current.jsonInt("is_day") ?: 1) == 1
-        val info = WeatherInfo(place.name, temp, code, isDay, System.currentTimeMillis(), sourceKey(s))
+        val info = WeatherInfo(
+            place = place.name,
+            tempC = temp,
+            code = code,
+            isDay = isDay,
+            fetchedAtMs = System.currentTimeMillis(),
+            source = sourceKey(s),
+            precipMm = current.jsonDouble("precipitation") ?: 0.0,
+            cloudCover = current.jsonInt("cloud_cover") ?: -1,
+            apparentC = current.jsonDouble("apparent_temperature"),
+            windKmh = current.jsonDouble("wind_speed_10m"),
+        )
         last = info
         WeatherState.Ready(info, stale = false)
     }

@@ -1,5 +1,6 @@
 package app.novapill.android.settings
 
+import app.novapill.android.core.SystemPeekGroup
 import app.novapill.android.util.MiniJson
 import app.novapill.android.util.asJsonList
 import app.novapill.android.util.asJsonMap
@@ -28,11 +29,26 @@ enum class ClockFormat { SYSTEM, H12, H24 }
 /** What the idle pill shows next to the clock. */
 enum class IdleInfo { CLOCK, CLOCK_BATTERY, FULL }
 
+/** ISLAND floats below the top edge; NOTCH hangs from it with concave ears, like a camera notch. */
+enum class IslandStyle { ISLAND, NOTCH }
+
+/** Which screen edge the volume / brightness tab sits on. */
+enum class EdgeSide { LEFT, RIGHT }
+
 /** AUTO follows the country of the phone's locale (Fahrenheit only where it is the everyday unit). */
 enum class TempUnit { AUTO, CELSIUS, FAHRENHEIT }
 
 /** Screen recorder resolution: the short side of the video, the long side follows the screen's aspect. */
 enum class RecQuality(val shortSide: Int) { P720(720), P1080(1080) }
+
+/** Floating camera: shape of the photo and of the preview. */
+enum class CamAspect { R4_3, R16_9 }
+
+/** Floating camera: FAST takes the picture as soon as possible, BEST waits for the sharpest one. */
+enum class CamPhotoQuality { FAST, BEST }
+
+/** Floating camera: the video size. The camera falls back to the nearest lower size it supports. */
+enum class CamVideoQuality { SD, HD, FHD, UHD }
 
 /** Keys of the tiles in the quick panel (stable strings, stored in settings). */
 object TileKeys {
@@ -48,7 +64,19 @@ object TileKeys {
     const val CALCULATOR = "calculator"
     const val SETTINGS = "settings"
     const val MANUAL_TIMER = "manual_timer"
-    val ALL: Set<String> = setOf(FLASH, STOPWATCH, RECORD, ALARMS, CALENDAR, PHONE, INTERNET, VOLUME, CAMERA, CALCULATOR, SETTINGS, MANUAL_TIMER)
+    const val NOTES = "notes"
+    const val BROWSER = "browser"
+    const val DISPLAY = "display"
+    const val BLUETOOTH = "bluetooth"
+    const val FOCUS = "focus"
+    const val APPS = "apps"
+    const val GAME = "game"
+    const val CLEANER = "cleaner"
+    const val MIC_TEST = "mic_test"
+    val ALL: Set<String> = setOf(
+        FLASH, STOPWATCH, RECORD, ALARMS, CALENDAR, PHONE, INTERNET, VOLUME, CAMERA, CALCULATOR, SETTINGS, MANUAL_TIMER, NOTES, BROWSER,
+        DISPLAY, BLUETOOTH, FOCUS, APPS, GAME, CLEANER, MIC_TEST,
+    )
 }
 
 object TempUnits {
@@ -126,6 +154,8 @@ data class NovaSettings(
     val lyricsFontPercent: Int = 100,
     val lyricsSpacingPercent: Int = 100,
     val lyricsHighlight: LyricsHighlight = LyricsHighlight.SOFT,
+    /** Beta: the current line fills with colour and glow, letter by letter, as it is sung. */
+    val lyricsKaraoke: Boolean = true,
     val lyricsOffsetMs: Int = 0,
     val trackOffsets: Map<String, Int> = emptyMap(),
 
@@ -136,9 +166,23 @@ data class NovaSettings(
     val recordResetOnStop: Boolean = true,
     val recQuality: RecQuality = RecQuality.P720,
     val recFps: Int = 30,
+    /** "Rekam suara": record the microphone. With "Rekam perangkat" it is the sound of the video, alone it is an audio file. */
     val recMic: Boolean = false,
+    /** "Rekam perangkat": record the screen. */
+    val recDevice: Boolean = true,
     val recCountdownSec: Int = 3,
     val recHidePill: Boolean = false,
+
+    // Floating camera
+    val camAspect: CamAspect = CamAspect.R4_3,
+    val camPhotoQuality: CamPhotoQuality = CamPhotoQuality.BEST,
+    val camVideoQuality: CamVideoQuality = CamVideoQuality.FHD,
+    val camVideoSound: Boolean = true,
+    val camGrid: Boolean = false,
+    val camMirrorFront: Boolean = true,
+    val camTimerSec: Int = 0,
+    val camFront: Boolean = false,
+    val camVideoMode: Boolean = false,
 
     // G. Landscape
     val lsAutoAdapt: Boolean = true,
@@ -167,11 +211,54 @@ data class NovaSettings(
     val flashStrengthPercent: Int = 100,
     val floatingTools: Boolean = true,
     val floatingExternal: Boolean = false,
+    /** A round bubble at the screen edge for each app that is open in a floating window, with its notification count. */
+    val floatingDock: Boolean = true,
+    /** The memory note for apps in floating windows has been read once; the Apps window stops asking. */
+    val floatingRamNoticeSeen: Boolean = false,
     val floatingWidthPct: Int = 70,
     val floatingHeightPct: Int = 60,
     val whatsNewSeen: Int = 0,
+
+    // J. V3: style, blur, music, weather, edge tabs
+    val islandStyle: IslandStyle = IslandStyle.ISLAND,
+    val notchInLandscape: Boolean = true,
+    val blurEnabled: Boolean = true,
+    val blurStrength: Int = 60,
+    val musicGlow: Boolean = true,
+    val glowIntensity: Int = 55,
+    val compactLyrics: Boolean = true,
+    val weatherAnimated: Boolean = true,
+    val edgeHud: Boolean = true,
+    val edgeHudSide: EdgeSide = EdgeSide.RIGHT,
+    val edgeHudVolume: Boolean = true,
+    val edgeHudBrightness: Boolean = true,
+    val edgeHudTimeoutMs: Int = 2200,
+    val edgeHudTopDp: Int = 220,
+
+    // K. V3: Game Boost
+    val gameApps: List<String> = emptyList(),
+    val gameAuto: Boolean = true,
+    val gameHud: Boolean = true,
+    val gameModePerformance: Boolean = true,
+    val gameHighRefresh: Boolean = true,
+    val gameClearRam: Boolean = true,
+    val gameFocus: Boolean = false,
+
+    // L. V3: updates
+    val autoCheckUpdates: Boolean = true,
+    val includePreReleases: Boolean = false,
+
+    // M. V3: what the phone itself announces (charging, low battery, sound mode, Do Not Disturb)
+    val systemPeeks: Boolean = true,
+    /** Keys of [app.novapill.android.core.SystemPeekGroup]s that are switched off. */
+    val hiddenSystemPeeks: Set<String> = emptySet(),
 ) {
     fun tileVisible(key: String): Boolean = key !in hiddenTiles
+
+    fun systemPeekOn(group: SystemPeekGroup): Boolean = systemPeeks && group.key !in hiddenSystemPeeks
+
+    /** The notch look is used when chosen, and automatically in landscape unless the user turned that off. */
+    fun notchActive(landscape: Boolean): Boolean = islandStyle == IslandStyle.NOTCH || (landscape && notchInLandscape)
 
     fun effectiveWidthDp(landscape: Boolean): Int = if (landscape && lsIndependent) lsWidthDp else widthDp
     fun effectiveTopOffsetDp(landscape: Boolean): Int = if (landscape && lsIndependent) lsTopOffsetDp else topOffsetDp
@@ -185,9 +272,11 @@ data class NovaSettings(
         val PEEK_DURATIONS_SEC = listOf(2, 3, 4, 6)
         const val MAX_TRACK_OFFSETS = 200
         const val MAX_SHORTCUTS = 4
-        const val CURRENT_WHATS_NEW = 2
+        const val MAX_GAMES = 12
+        const val CURRENT_WHATS_NEW = 7
         val REC_FPS_CHOICES = listOf(30, 60)
         val REC_COUNTDOWN_CHOICES = listOf(0, 3, 5)
+        val CAM_TIMER_CHOICES = listOf(0, 3, 10)
         const val OFFSET_MIN_MS = -1500
         const val OFFSET_MAX_MS = 1500
         const val OFFSET_STEP_MS = 50
@@ -195,7 +284,7 @@ data class NovaSettings(
 }
 
 object NovaSettingsCodec {
-    private const val SCHEMA = 2
+    private const val SCHEMA = 3
 
     fun encode(s: NovaSettings): String {
         val m = LinkedHashMap<String, Any?>()
@@ -253,6 +342,7 @@ object NovaSettingsCodec {
         m["lyricsFontPercent"] = s.lyricsFontPercent
         m["lyricsSpacingPercent"] = s.lyricsSpacingPercent
         m["lyricsHighlight"] = s.lyricsHighlight
+        m["lyricsKaraoke"] = s.lyricsKaraoke
         m["lyricsOffsetMs"] = s.lyricsOffsetMs
         m["trackOffsets"] = s.trackOffsets
 
@@ -263,6 +353,16 @@ object NovaSettingsCodec {
         m["recQuality"] = s.recQuality
         m["recFps"] = s.recFps
         m["recMic"] = s.recMic
+        m["recDevice"] = s.recDevice
+        m["camAspect"] = s.camAspect
+        m["camPhotoQuality"] = s.camPhotoQuality
+        m["camVideoQuality"] = s.camVideoQuality
+        m["camVideoSound"] = s.camVideoSound
+        m["camGrid"] = s.camGrid
+        m["camMirrorFront"] = s.camMirrorFront
+        m["camTimerSec"] = s.camTimerSec
+        m["camFront"] = s.camFront
+        m["camVideoMode"] = s.camVideoMode
         m["recCountdownSec"] = s.recCountdownSec
         m["recHidePill"] = s.recHidePill
 
@@ -290,9 +390,39 @@ object NovaSettingsCodec {
         m["flashStrengthPercent"] = s.flashStrengthPercent
         m["floatingTools"] = s.floatingTools
         m["floatingExternal"] = s.floatingExternal
+        m["floatingDock"] = s.floatingDock
+        m["floatingRamNoticeSeen"] = s.floatingRamNoticeSeen
         m["floatingWidthPct"] = s.floatingWidthPct
         m["floatingHeightPct"] = s.floatingHeightPct
         m["whatsNewSeen"] = s.whatsNewSeen
+
+        m["islandStyle"] = s.islandStyle
+        m["notchInLandscape"] = s.notchInLandscape
+        m["blurEnabled"] = s.blurEnabled
+        m["blurStrength"] = s.blurStrength
+        m["musicGlow"] = s.musicGlow
+        m["glowIntensity"] = s.glowIntensity
+        m["compactLyrics"] = s.compactLyrics
+        m["weatherAnimated"] = s.weatherAnimated
+        m["edgeHud"] = s.edgeHud
+        m["edgeHudSide"] = s.edgeHudSide
+        m["edgeHudVolume"] = s.edgeHudVolume
+        m["edgeHudBrightness"] = s.edgeHudBrightness
+        m["edgeHudTimeoutMs"] = s.edgeHudTimeoutMs
+        m["edgeHudTopDp"] = s.edgeHudTopDp
+
+        m["gameApps"] = s.gameApps
+        m["gameAuto"] = s.gameAuto
+        m["gameHud"] = s.gameHud
+        m["gameModePerformance"] = s.gameModePerformance
+        m["gameHighRefresh"] = s.gameHighRefresh
+        m["gameClearRam"] = s.gameClearRam
+        m["gameFocus"] = s.gameFocus
+
+        m["autoCheckUpdates"] = s.autoCheckUpdates
+        m["includePreReleases"] = s.includePreReleases
+        m["systemPeeks"] = s.systemPeeks
+        m["hiddenSystemPeeks"] = s.hiddenSystemPeeks.sorted()
         return MiniJson.stringify(m)
     }
 
@@ -332,6 +462,13 @@ object NovaSettingsCodec {
             ?.take(NovaSettings.MAX_SHORTCUTS)
             ?: emptyList()
 
+        val games = root["gameApps"].asJsonList()
+            ?.mapNotNull { it as? String }
+            ?.filter { it.isNotBlank() && it.length <= 200 }
+            ?.distinct()
+            ?.take(NovaSettings.MAX_GAMES)
+            ?: emptyList()
+
         val refresh = int("weatherRefreshMin", d.weatherRefreshMin, 15, 720)
 
         // Files written by version 1 carry "schema":1. A missing key means "current" (hand-written JSON, tests).
@@ -348,6 +485,7 @@ object NovaSettingsCodec {
         }
         val fps = root.jsonInt("recFps")?.takeIf { it in NovaSettings.REC_FPS_CHOICES } ?: d.recFps
         val countdown = root.jsonInt("recCountdownSec")?.takeIf { it in NovaSettings.REC_COUNTDOWN_CHOICES } ?: d.recCountdownSec
+        val camTimer = root.jsonInt("camTimerSec")?.takeIf { it in NovaSettings.CAM_TIMER_CHOICES } ?: d.camTimerSec
 
         return NovaSettings(
             islandEnabled = bool("islandEnabled", d.islandEnabled),
@@ -403,6 +541,7 @@ object NovaSettingsCodec {
             lyricsFontPercent = int("lyricsFontPercent", d.lyricsFontPercent, 80, 140),
             lyricsSpacingPercent = int("lyricsSpacingPercent", d.lyricsSpacingPercent, 80, 140),
             lyricsHighlight = root.enumOf("lyricsHighlight", d.lyricsHighlight),
+            lyricsKaraoke = bool("lyricsKaraoke", d.lyricsKaraoke),
             lyricsOffsetMs = snapOffset(int("lyricsOffsetMs", d.lyricsOffsetMs, NovaSettings.OFFSET_MIN_MS, NovaSettings.OFFSET_MAX_MS)),
             trackOffsets = offsets,
 
@@ -413,6 +552,16 @@ object NovaSettingsCodec {
             recQuality = root.enumOf("recQuality", d.recQuality),
             recFps = fps,
             recMic = bool("recMic", d.recMic),
+            recDevice = bool("recDevice", d.recDevice),
+            camAspect = root.enumOf("camAspect", d.camAspect),
+            camPhotoQuality = root.enumOf("camPhotoQuality", d.camPhotoQuality),
+            camVideoQuality = root.enumOf("camVideoQuality", d.camVideoQuality),
+            camVideoSound = bool("camVideoSound", d.camVideoSound),
+            camGrid = bool("camGrid", d.camGrid),
+            camMirrorFront = bool("camMirrorFront", d.camMirrorFront),
+            camTimerSec = camTimer,
+            camFront = bool("camFront", d.camFront),
+            camVideoMode = bool("camVideoMode", d.camVideoMode),
             recCountdownSec = countdown,
             recHidePill = bool("recHidePill", d.recHidePill),
 
@@ -440,9 +589,39 @@ object NovaSettingsCodec {
             flashStrengthPercent = int("flashStrengthPercent", d.flashStrengthPercent, 10, 100),
             floatingTools = bool("floatingTools", d.floatingTools),
             floatingExternal = bool("floatingExternal", d.floatingExternal),
+            floatingDock = bool("floatingDock", d.floatingDock),
+            floatingRamNoticeSeen = bool("floatingRamNoticeSeen", d.floatingRamNoticeSeen),
             floatingWidthPct = int("floatingWidthPct", d.floatingWidthPct, 40, 95),
             floatingHeightPct = int("floatingHeightPct", d.floatingHeightPct, 30, 90),
             whatsNewSeen = int("whatsNewSeen", d.whatsNewSeen, 0, 1000),
+
+            islandStyle = root.enumOf("islandStyle", d.islandStyle),
+            notchInLandscape = bool("notchInLandscape", d.notchInLandscape),
+            blurEnabled = bool("blurEnabled", d.blurEnabled),
+            blurStrength = int("blurStrength", d.blurStrength, 0, 100),
+            musicGlow = bool("musicGlow", d.musicGlow),
+            glowIntensity = int("glowIntensity", d.glowIntensity, 10, 100),
+            compactLyrics = bool("compactLyrics", d.compactLyrics),
+            weatherAnimated = bool("weatherAnimated", d.weatherAnimated),
+            edgeHud = bool("edgeHud", d.edgeHud),
+            edgeHudSide = root.enumOf("edgeHudSide", d.edgeHudSide),
+            edgeHudVolume = bool("edgeHudVolume", d.edgeHudVolume),
+            edgeHudBrightness = bool("edgeHudBrightness", d.edgeHudBrightness),
+            edgeHudTimeoutMs = int("edgeHudTimeoutMs", d.edgeHudTimeoutMs, 1000, 6000),
+            edgeHudTopDp = int("edgeHudTopDp", d.edgeHudTopDp, 60, 600),
+
+            gameApps = games,
+            gameAuto = bool("gameAuto", d.gameAuto),
+            gameHud = bool("gameHud", d.gameHud),
+            gameModePerformance = bool("gameModePerformance", d.gameModePerformance),
+            gameHighRefresh = bool("gameHighRefresh", d.gameHighRefresh),
+            gameClearRam = bool("gameClearRam", d.gameClearRam),
+            gameFocus = bool("gameFocus", d.gameFocus),
+
+            autoCheckUpdates = bool("autoCheckUpdates", d.autoCheckUpdates),
+            includePreReleases = bool("includePreReleases", d.includePreReleases),
+            systemPeeks = bool("systemPeeks", d.systemPeeks),
+            hiddenSystemPeeks = strSet("hiddenSystemPeeks").filter { SystemPeekGroup.fromKey(it) != null }.toSet(),
         )
     }
 

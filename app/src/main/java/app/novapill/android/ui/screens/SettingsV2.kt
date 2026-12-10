@@ -1,6 +1,7 @@
 package app.novapill.android.ui.screens
 
 import androidx.compose.runtime.Composable
+import app.novapill.android.core.FloatingCompat
 import app.novapill.android.settings.IdleInfo
 import app.novapill.android.settings.NovaSettings
 import app.novapill.android.settings.RecQuality
@@ -12,6 +13,7 @@ import app.novapill.android.ui.components.ScreenScaffold
 import app.novapill.android.ui.components.SectionLabel
 import app.novapill.android.ui.components.SegmentedRow
 import app.novapill.android.ui.components.SwitchRow
+import app.novapill.android.ui.theme.NovaColors
 
 // -------------------------------------------------------------------------------------------------
 // Quick panel: what the resting pill shows, the flashlight, and which tiles exist
@@ -78,13 +80,31 @@ internal fun QuickPage(nav: SettingsNav) {
         Hairline()
         TileSwitch("Phone", TileKeys.PHONE, s)
         Hairline()
-        TileSwitch("Internet", TileKeys.INTERNET, s, "Opens Android's own Internet panel. An app may not switch Wi-Fi or mobile data itself.")
+        TileSwitch("Internet", TileKeys.INTERNET, s, "Wi-Fi, mobile data and airplane mode. Switching them from here needs Shizuku.")
         Hairline()
-        TileSwitch("Volume", TileKeys.VOLUME, s, "Opens Android's own volume panel.")
+        TileSwitch("Volume", TileKeys.VOLUME, s, "Media, ring, alarm and notification volume, and the sound mode.")
         Hairline()
-        TileSwitch("Camera", TileKeys.CAMERA, s)
+        TileSwitch("Display", TileKeys.DISPLAY, s, "Brightness, screen timeout, auto-rotate and dark mode.")
+        Hairline()
+        TileSwitch("Bluetooth", TileKeys.BLUETOOTH, s, "Switch Bluetooth and see paired devices. Switching needs Shizuku.")
+        Hairline()
+        TileSwitch("Focus", TileKeys.FOCUS, s, "Do Not Disturb in four levels.")
+        Hairline()
+        TileSwitch("Apps", TileKeys.APPS, s, "A window that opens your apps in floating windows. Needs Shizuku to keep them floating.")
+        Hairline()
+        TileSwitch("Game", TileKeys.GAME, s, "A small card with the real frame rate, CPU, GPU and temperature. Needs Floating windows to be on.")
+        Hairline()
+        TileSwitch("Clean", TileKeys.CLEANER, s, "Clears the caches of your apps in one tap and shows what it freed. Needs Shizuku.")
+        Hairline()
+        TileSwitch("Camera", TileKeys.CAMERA, s, "The floating camera for photos and video. Without Floating windows it opens the phone's own camera.")
+        Hairline()
+        TileSwitch("Mic test", TileKeys.MIC_TEST, s, "A floating window with a live level bar that shows whether the microphone works. Needs Floating windows to be on.")
         Hairline()
         TileSwitch("Calculator", TileKeys.CALCULATOR, s, "The floating calculator. Needs Floating windows to be on.")
+        Hairline()
+        TileSwitch("Notes", TileKeys.NOTES, s, "The floating notes window. Needs Floating windows to be on.")
+        Hairline()
+        TileSwitch("Browser", TileKeys.BROWSER, s, "The floating browser window. Needs Floating windows to be on.")
         Hairline()
         TileSwitch("Settings", TileKeys.SETTINGS, s, "Opens Android's settings.")
         Hairline()
@@ -112,9 +132,27 @@ internal fun ScreenRecorderPage(nav: SettingsNav) {
     val s = rememberSettings()
     ScreenScaffold(title = "Screen recorder", onBack = nav.back) {
         Note(
-            "Records the screen into a video. Android asks you to allow screen capture every single time, and shows its own recording " +
-                "indicator while it runs. Videos are saved in Movies/NOVA-PILL.",
+            "Two kinds of recording, each on or off. Rekam perangkat records the screen into a video. Rekam suara records the microphone " +
+                "into an audio file. Videos are saved in Movies/NOVA-PILL and voice recordings in Recordings/NOVA-PILL.",
         )
+
+        SectionLabel("Modes")
+        SwitchRow(
+            "Rekam perangkat",
+            s.recDevice,
+            { v -> save { it.copy(recDevice = v) } },
+            "Records what is on the screen into a video. Android asks you to allow screen capture every single time, and shows its own recording indicator while it runs.",
+        )
+        SwitchRow(
+            "Rekam suara",
+            s.recMic,
+            { v -> save { it.copy(recMic = v) } },
+            "Records the microphone. On its own it makes an audio file and the screen is not captured. With Rekam perangkat on as well, the video has your voice. Asks for the microphone permission when you start.",
+        )
+        if (!s.recDevice && !s.recMic) {
+            Note("Both are off, so the Record tile has nothing to record. Turn one of them on.")
+        }
+        Note("Sound from other apps cannot be recorded by NOVA PILL. That would need a different, more restricted Android feature.")
 
         SectionLabel("Video")
         SegmentedRow(
@@ -130,15 +168,6 @@ internal fun ScreenRecorderPage(nav: SettingsNav) {
             selected = NovaSettings.REC_FPS_CHOICES.indexOf(s.recFps).coerceAtLeast(0),
             onSelect = { i -> save { it.copy(recFps = NovaSettings.REC_FPS_CHOICES[i]) } },
         )
-
-        SectionLabel("Sound")
-        SwitchRow(
-            "Record the microphone",
-            s.recMic,
-            { v -> save { it.copy(recMic = v) } },
-            "Asks for the microphone permission when you start. If it is refused, the video is recorded without sound and the pill says so.",
-        )
-        Note("Sound from other apps cannot be recorded by NOVA PILL. That would need a different, more restricted Android feature.")
 
         SectionLabel("Start and stop")
         SegmentedRow(
@@ -170,17 +199,30 @@ internal fun FloatingPage(nav: SettingsNav) {
             "Floating tools",
             s.floatingTools,
             { v -> save { it.copy(floatingTools = v) } },
-            "A small calculator you can drag, resize and close, above other apps. It uses the same \"Display over other apps\" permission as the pill.",
+            "Calculator, notes, browser and the Apps window float above other apps. Drag, resize and close them. They use the same \"Display over other apps\" permission as the pill.",
         )
+
+        Note("If the windows vanish when you open another app, the phone has probably stopped NOVA PILL in the background. On Xiaomi phones (HyperOS, MIUI) set the battery saver of NOVA PILL to \"No restrictions\" and turn on Autostart for it.")
 
         SectionLabel("Other apps")
         SwitchRow(
             "Open shortcut apps in a floating window",
             s.floatingExternal,
             { v -> save { it.copy(floatingExternal = v) } },
-            "Asks Android for a freeform window. Many phones ignore the request. When that happens the app opens normally and the pill tells you.",
+            "With Shizuku running and allowed, the app starts in a real freeform window and NOVA PILL checks what Android did. Without it, the app is only asked the public way and most phones open it full screen.",
         )
-        Note("NOVA PILL only uses the public Android API for this. It cannot force another app into a window, and it does not use hidden system features.")
+        SwitchRow(
+            "Bubbles for floating apps",
+            s.floatingDock,
+            { v -> save { it.copy(floatingDock = v) } },
+            "A round bubble at the screen edge for each app that is open in a floating window, with the app's icon and a red count of its notifications. Tap to bring the window forward, press and hold to close the app, drag to move the bubbles. The count needs notification access.",
+        )
+        Note("Windows of other apps belong to Android, which decides how they look. From the Apps window you can move them to the left half, right half or large, bring them forward or stop the app.")
+        Note(
+            "Each floating app keeps running beside the one below it and uses its own memory, roughly ${FloatingCompat.PER_WINDOW_MB} MB. " +
+                "\"This phone\", at the bottom of this page, tells whether this phone floats apps, how many windows fit and which Android versions carry them.",
+            NovaColors.Yellow,
+        )
 
         SectionLabel("Size")
         IntSliderRow(
@@ -201,5 +243,7 @@ internal fun FloatingPage(nav: SettingsNav) {
             onChange = { v -> save { it.copy(floatingHeightPct = v) } },
             unit = " % of the screen",
         )
+
+        FloatingCheckSection(nav.resumeTick)
     }
 }

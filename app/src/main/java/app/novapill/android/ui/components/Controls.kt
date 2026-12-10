@@ -101,7 +101,7 @@ fun ScreenScaffold(
     scroll: Boolean = true,
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    Column(modifier.fillMaxSize().background(NovaColors.Black).statusBarsPadding()) {
+    Column(modifier.fillMaxSize().background(NovaColors.Black).softGlow().statusBarsPadding()) {
         Row(Modifier.fillMaxWidth().height(60.dp).padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             if (onBack != null) IconAction(NovaIcon.ARROW_BACK, "Back", onBack) else Spacer(Modifier.width(12.dp))
             NText(title, Modifier.weight(1f).padding(start = 4.dp), NovaType.Title, maxLines = 1)

@@ -20,6 +20,7 @@ class NovaNotificationListener : NotificationListenerService() {
         } catch (e: Exception) {
             NovaGraph.diagnostics.error("listener", e)
         }
+        refreshBadges()
     }
 
     override fun onListenerDisconnected() {
@@ -30,6 +31,7 @@ class NovaNotificationListener : NotificationListenerService() {
         } catch (e: Exception) {
             NovaGraph.diagnostics.error("listener", e)
         }
+        NovaGraph.badges.clear()
     }
 
     override fun onNotificationPosted(sbn: StatusBarNotification?) {
@@ -39,6 +41,7 @@ class NovaNotificationListener : NotificationListenerService() {
         } catch (e: Exception) {
             NovaGraph.diagnostics.error("notification", e)
         }
+        refreshBadges()
     }
 
     override fun onNotificationRemoved(sbn: StatusBarNotification?) {
@@ -47,6 +50,17 @@ class NovaNotificationListener : NotificationListenerService() {
             NovaGraph.notifications.onRemoved(sbn)
         } catch (e: Exception) {
             NovaGraph.diagnostics.error("notification", e)
+        }
+        refreshBadges()
+    }
+
+    /** The counts on the bubbles are rebuilt from what the system lists now, so they always agree with the shade. */
+    private fun refreshBadges() {
+        try {
+            NovaGraph.badges.update(activeNotifications)
+        } catch (e: RuntimeException) {
+            // The service may be between connections; the next event rebuilds the counts.
+            NovaGraph.diagnostics.error("badges", e)
         }
     }
 }

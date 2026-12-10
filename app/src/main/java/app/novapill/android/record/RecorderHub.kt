@@ -3,6 +3,7 @@ package app.novapill.android.record
 import android.content.Context
 import android.content.Intent
 import app.novapill.android.core.RecError
+import app.novapill.android.core.RecKind
 import app.novapill.android.core.RecPhase
 import app.novapill.android.core.RecorderMachine
 import app.novapill.android.core.RecorderUi
@@ -36,12 +37,17 @@ class RecorderHub(
         _state.update(transform)
     }
 
-    /** Opens the system consent dialog. False when a recording is already in progress or the screen cannot open. */
-    fun requestStart(): Boolean {
+    /**
+     * Opens the helper screen that asks for what the recording needs: the system's screen-capture dialog, or for a
+     * voice recording only the microphone permission. False when a recording is already in progress or the screen
+     * cannot open.
+     */
+    fun requestStart(voiceOnly: Boolean = false): Boolean {
         if (_state.value.busy) return false
         dismissJob?.cancel()
-        update { RecorderMachine.requested(it) }
-        val opened = IntentLauncher.start(context, Intent(context, RecordConsentActivity::class.java))
+        update { RecorderMachine.requested(it, if (voiceOnly) RecKind.VOICE else RecKind.SCREEN) }
+        val intent = Intent(context, RecordConsentActivity::class.java).putExtra(RecordConsentActivity.EXTRA_VOICE_ONLY, voiceOnly)
+        val opened = IntentLauncher.start(context, intent)
         if (!opened) update { RecorderMachine.failed(it, RecError.START_FAILED) }
         return opened
     }

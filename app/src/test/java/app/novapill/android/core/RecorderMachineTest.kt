@@ -142,4 +142,58 @@ class RecorderMachineTest {
         val name = RecordingNames.fileName(0L, TimeZone.getTimeZone("UTC"))
         assertEquals("NOVA-PILL_19700101_000000.mp4", name)
     }
+
+    @Test
+    fun aRequestWithoutAKindRecordsTheScreen() {
+        assertEquals(RecKind.SCREEN, RecorderMachine.requested(idle).kind)
+    }
+
+    @Test
+    fun aVoiceRequestStartsPreparingAsAVoiceRecording() {
+        val s = RecorderMachine.requested(idle, RecKind.VOICE)
+        assertEquals(RecPhase.PREPARING, s.phase)
+        assertEquals(RecKind.VOICE, s.kind)
+    }
+
+    @Test
+    fun aVoiceRecordingKeepsItsKindFromStartToSave() {
+        var s = RecorderMachine.requested(idle, RecKind.VOICE)
+        s = RecorderMachine.consentGranted(s, 0, withMic = true)
+        assertEquals(RecKind.VOICE, s.kind)
+        s = RecorderMachine.started(s, 1_000L)
+        assertEquals(RecPhase.RECORDING, s.phase)
+        assertEquals(RecKind.VOICE, s.kind)
+        s = RecorderMachine.stopping(s)
+        assertEquals(RecKind.VOICE, s.kind)
+        s = RecorderMachine.saved(s, "NOVA-PILL_VOICE_19700101_000000.m4a", "content://audio/1")
+        assertEquals(RecPhase.SAVED, s.phase)
+        assertEquals(RecKind.VOICE, s.kind)
+    }
+
+    @Test
+    fun aDeniedVoiceRequestStillKnowsItWasAVoiceRecording() {
+        val s = RecorderMachine.consentDenied(RecorderMachine.requested(idle, RecKind.VOICE))
+        assertEquals(RecPhase.ERROR, s.phase)
+        assertEquals(RecError.CONSENT_DENIED, s.error)
+        assertEquals(RecKind.VOICE, s.kind)
+    }
+
+    @Test
+    fun aSecondRequestWhileBusyChangesNothing() {
+        val voice = RecorderMachine.requested(idle, RecKind.VOICE)
+        assertEquals(voice, RecorderMachine.requested(voice, RecKind.SCREEN))
+        val recording = RecorderMachine.started(RecorderMachine.consentGranted(voice, 0, withMic = true), 500L)
+        assertEquals(recording, RecorderMachine.requested(recording, RecKind.SCREEN))
+    }
+
+    @Test
+    fun afterDismissingTheNextRecordingStartsFresh() {
+        var s = RecorderMachine.requested(idle, RecKind.VOICE)
+        s = RecorderMachine.started(RecorderMachine.consentGranted(s, 0, withMic = true), 1L)
+        s = RecorderMachine.saved(RecorderMachine.stopping(s), "a.m4a", "content://audio/1")
+        s = RecorderMachine.dismissed(s)
+        assertEquals(RecPhase.IDLE, s.phase)
+        assertEquals(RecKind.SCREEN, s.kind)
+        assertEquals(RecKind.SCREEN, RecorderMachine.requested(s).kind)
+    }
 }

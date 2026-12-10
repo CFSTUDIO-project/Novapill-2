@@ -64,6 +64,7 @@ fun AppPickerScreen(purpose: PickerPurpose, resumeTick: Int, onBack: () -> Unit)
         PickerPurpose.MUTED_APPS -> settings.mutedApps
         PickerPurpose.PREFERRED_PLAYER -> if (settings.preferredPlayer.isBlank()) emptySet() else setOf(settings.preferredPlayer)
         PickerPurpose.SHORTCUTS -> settings.shortcutApps.toSet()
+        PickerPurpose.GAMES -> settings.gameApps.toSet()
     }
     // Selected apps float to the top when the screen opens, but rows do not jump around while you tap.
     val initiallySelected = remember { selected }
@@ -86,6 +87,16 @@ fun AppPickerScreen(purpose: PickerPurpose, resumeTick: Int, onBack: () -> Unit)
                         s
                     }
                 }
+                PickerPurpose.GAMES -> {
+                    val list = s.gameApps
+                    if (packageName in list) {
+                        s.copy(gameApps = list - packageName)
+                    } else if (list.size < NovaSettings.MAX_GAMES) {
+                        s.copy(gameApps = list + packageName)
+                    } else {
+                        s
+                    }
+                }
             }
         }
     }
@@ -97,12 +108,17 @@ fun AppPickerScreen(purpose: PickerPurpose, resumeTick: Int, onBack: () -> Unit)
             PickerPurpose.MUTED_APPS -> "Notifications from these apps never peek."
             PickerPurpose.PREFERRED_PLAYER -> "The music card follows this player when it has a session. Otherwise it picks automatically, Spotify first."
             PickerPurpose.SHORTCUTS -> "Up to ${NovaSettings.MAX_SHORTCUTS} apps appear as icons in the tools card."
+            PickerPurpose.GAMES -> "Game Boost starts when one of these opens. Up to ${NovaSettings.MAX_GAMES} games."
         }
         NText(hint, Modifier.padding(horizontal = 20.dp, vertical = 4.dp), NovaType.Caption.copy(fontSize = 13.sp, lineHeight = 18.sp))
-        if (purpose == PickerPurpose.HIDDEN_APPS && !usageAccess) {
+        if ((purpose == PickerPurpose.HIDDEN_APPS || purpose == PickerPurpose.GAMES) && !usageAccess) {
             Column(Modifier.padding(horizontal = 20.dp, vertical = 8.dp)) {
                 NText(
-                    "Usage access is off, so the pill cannot tell which app is in front. Hiding by app does nothing until you turn it on.",
+                    if (purpose == PickerPurpose.GAMES) {
+                        "Usage access is off, so the pill cannot tell when a game opens. Game Boost will not start by itself until you turn it on. Boost now and the HUD still work."
+                    } else {
+                        "Usage access is off, so the pill cannot tell which app is in front. Hiding by app does nothing until you turn it on."
+                    },
                     style = NovaType.Caption.copy(fontSize = 13.sp, lineHeight = 18.sp),
                     color = NovaColors.Yellow,
                 )

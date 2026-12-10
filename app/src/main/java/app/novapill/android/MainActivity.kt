@@ -129,6 +129,7 @@ private fun NovaPillApp(resumeTick: Int) {
                     onOpenSettings = { push(Route.Settings) },
                     onOpenPermissions = { push(Route.Permissions(onboarding = false)) },
                     onOpenMusicSettings = { push(Route.SettingsPage(SettingsSection.MUSIC)) },
+                    onOpenUpdates = { push(Route.SettingsPage(SettingsSection.UPDATES)) },
                 )
 
                 Route.Settings -> SettingsHubScreen(

@@ -14,6 +14,8 @@ sealed interface Route {
 enum class SettingsSection(val title: String, val summary: String) {
     GENERAL("General", "Start-up and reset"),
     APPEARANCE("Appearance", "Size, position, shape, motion feel"),
+    STYLE("Style & effects", "Island or Notch, blur, colour glow, weather"),
+    EDGE_HUD("Edge controls", "Volume and brightness bar on the screen edge"),
     BEHAVIOR("Behavior", "Gestures, idle, hiding"),
     NOTIFICATIONS("Notifications", "Peeks, filters, privacy"),
     MUSIC("Music", "Player, lyrics, visualizer"),
@@ -21,8 +23,11 @@ enum class SettingsSection(val title: String, val summary: String) {
     SCREEN_RECORDER("Screen recorder", "Quality, sound, countdown"),
     RECORD("Record indicator", "Android's signal and manual timer"),
     FLOATING("Floating windows", "Calculator and app windows"),
+    GAME("Game Boost", "Real frame rate, meters, auto boost"),
+    CLEANER("Cleaner", "Find junk files and app caches, then clear them"),
     LANDSCAPE("Landscape", "Position and size when rotated"),
     UTILITIES("Utilities", "Clock, timer, weather, shortcuts"),
+    UPDATES("Updates", "Check for a new version, read what changed, install it"),
     PRIVACY("Privacy & Permissions", "What is read, what is stored"),
     ABOUT("About & Debug", "Versions, state, diagnostics"),
 }
@@ -33,6 +38,7 @@ enum class PickerPurpose(val title: String, val multiple: Boolean) {
     MUTED_APPS("Muted apps", true),
     PREFERRED_PLAYER("Preferred player", false),
     SHORTCUTS("Shortcut apps", true),
+    GAMES("Games", true),
 }
 
 /** Back-stack entries are saved as short strings so they survive process recreation. */

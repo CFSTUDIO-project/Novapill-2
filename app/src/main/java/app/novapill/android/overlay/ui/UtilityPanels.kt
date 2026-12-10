@@ -1,5 +1,6 @@
 package app.novapill.android.overlay.ui
 
+import android.os.Build
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -29,6 +30,7 @@ import androidx.compose.ui.unit.sp
 import app.novapill.android.core.CardKind
 import app.novapill.android.core.CountdownMath
 import app.novapill.android.core.RecError
+import app.novapill.android.core.RecKind
 import app.novapill.android.core.RecNote
 import app.novapill.android.core.RecPhase
 import app.novapill.android.core.RecorderUi
@@ -36,6 +38,7 @@ import app.novapill.android.core.StopwatchMath
 import app.novapill.android.core.StopwatchPhase
 import app.novapill.android.core.TimeFormat
 import app.novapill.android.core.TimerPhase
+import app.novapill.android.core.VoiceNames
 import app.novapill.android.overlay.IslandActions
 import app.novapill.android.overlay.IslandUi
 import app.novapill.android.ui.components.NovaIcon
@@ -187,7 +190,7 @@ internal fun RecordPanel(ui: IslandUi, accent: Color, actions: IslandActions, to
     }
 }
 
-/** NOVA PILL's own screen recorder: countdown, recording, saving, and the saved or failed result. */
+/** NOVA PILL's own recorder (the screen, or only the voice): countdown, recording, saving, and the saved or failed result. */
 @Composable
 private fun CapturePanel(ui: IslandUi, capture: RecorderUi, accent: Color, actions: IslandActions, topPadDp: Float) {
     val recording = capture.phase == RecPhase.RECORDING
@@ -229,7 +232,16 @@ private fun CapturePanel(ui: IslandUi, capture: RecorderUi, accent: Color, actio
                 RecPhase.STOPPING -> PillButton("Saving", {}, Modifier.weight(1f), enabled = false, height = 48.dp, fontSize = 14)
                 RecPhase.SAVED -> {
                     if (capture.savedUri != null) {
-                        PillButton("Open video", { actions.recorderOpenSaved() }, Modifier.weight(1f), NovaIcon.PLAY, Color.White, Color.Black, height = 48.dp, fontSize = 14)
+                        PillButton(
+                            if (capture.kind == RecKind.VOICE) "Play recording" else "Open video",
+                            { actions.recorderOpenSaved() },
+                            Modifier.weight(1f),
+                            NovaIcon.PLAY,
+                            Color.White,
+                            Color.Black,
+                            height = 48.dp,
+                            fontSize = 14,
+                        )
                     }
                     PillButton("Dismiss", { actions.recorderDismiss() }, Modifier.weight(1f), NovaIcon.CLOSE, height = 48.dp, fontSize = 14)
                 }
@@ -252,24 +264,31 @@ private fun CapturePanel(ui: IslandUi, capture: RecorderUi, accent: Color, actio
     }
 }
 
-private fun captureTitle(c: RecorderUi): String = when (c.phase) {
-    RecPhase.PREPARING -> if (c.countdownLeft > 0) "Starting in ${c.countdownLeft}" else "Waiting for Android"
-    RecPhase.RECORDING -> "Recording the screen"
-    RecPhase.STOPPING -> "Saving the video"
-    RecPhase.SAVED -> "Video saved"
-    RecPhase.ERROR -> when (c.error) {
-        RecError.CONSENT_DENIED -> "Permission not granted"
-        RecError.START_FAILED -> "Could not start"
-        RecError.ENCODER_FAILED -> "Encoder failed"
-        RecError.STORAGE_FAILED -> "Could not save"
-        RecError.EMPTY_FILE -> "Recording was empty"
-        null -> "Recording failed"
+private fun captureTitle(c: RecorderUi): String {
+    val voice = c.kind == RecKind.VOICE
+    return when (c.phase) {
+        RecPhase.PREPARING -> when {
+            c.countdownLeft > 0 -> "Starting in ${c.countdownLeft}"
+            voice -> "Getting the microphone"
+            else -> "Waiting for Android"
+        }
+        RecPhase.RECORDING -> if (voice) "Recording your voice" else "Recording the screen"
+        RecPhase.STOPPING -> if (voice) "Saving the recording" else "Saving the video"
+        RecPhase.SAVED -> if (voice) "Recording saved" else "Video saved"
+        RecPhase.ERROR -> when (c.error) {
+            RecError.CONSENT_DENIED -> if (voice) "Microphone not allowed" else "Permission not granted"
+            RecError.START_FAILED -> "Could not start"
+            RecError.ENCODER_FAILED -> "Encoder failed"
+            RecError.STORAGE_FAILED -> "Could not save"
+            RecError.EMPTY_FILE -> "Recording was empty"
+            null -> "Recording failed"
+        }
+        RecPhase.IDLE -> if (voice) "Voice recorder" else "Screen recorder"
     }
-    RecPhase.IDLE -> "Screen recorder"
 }
 
 private fun captureSubtitle(c: RecorderUi): String = when (c.phase) {
-    RecPhase.PREPARING -> "SCREEN RECORDER"
+    RecPhase.PREPARING -> if (c.kind == RecKind.VOICE) "VOICE RECORDER" else "SCREEN RECORDER"
     RecPhase.RECORDING -> if (c.withMic) "MICROPHONE ON" else "NO MICROPHONE"
     RecPhase.STOPPING -> "PLEASE WAIT"
     RecPhase.SAVED -> c.savedName ?: "NOVA-PILL"
@@ -278,6 +297,7 @@ private fun captureSubtitle(c: RecorderUi): String = when (c.phase) {
 }
 
 private fun captureFootnote(c: RecorderUi): String {
+    val voice = c.kind == RecKind.VOICE
     val note = when (c.note) {
         RecNote.MIC_SKIPPED -> "The microphone was not used. "
         RecNote.STOPPED_BY_SYSTEM -> "Android ended the recording. "
@@ -285,17 +305,25 @@ private fun captureFootnote(c: RecorderUi): String {
         null -> ""
     }
     val main = when (c.phase) {
-        RecPhase.PREPARING -> if (c.countdownLeft > 0) "Cancel to stop before it starts." else "Confirm screen capture in Android's dialog."
-        RecPhase.RECORDING -> "Screen only. Sound from other apps is not captured."
+        RecPhase.PREPARING -> when {
+            c.countdownLeft > 0 -> "Cancel to stop before it starts."
+            voice -> "Allow the microphone if Android asks."
+            else -> "Confirm screen capture in Android's dialog."
+        }
+        RecPhase.RECORDING ->
+            if (voice) "The microphone only. The screen is not recorded." else "Screen only. Sound from other apps is not captured."
         RecPhase.STOPPING -> "Finishing the file."
-        RecPhase.SAVED ->
-            if (c.savedUri?.startsWith("content:") == true) "Saved in Movies/NOVA-PILL." else "Saved in the app's Movies folder."
+        RecPhase.SAVED -> when {
+            c.savedUri?.startsWith("content:") != true -> if (voice) "Saved in the app's Music folder." else "Saved in the app's Movies folder."
+            voice -> "Saved in ${VoiceNames.directory(Build.VERSION.SDK_INT)}/NOVA-PILL."
+            else -> "Saved in Movies/NOVA-PILL."
+        }
         RecPhase.ERROR -> when (c.error) {
-            RecError.CONSENT_DENIED -> "You did not allow screen capture."
+            RecError.CONSENT_DENIED -> if (voice) "You did not allow the microphone." else "You did not allow screen capture."
             RecError.START_FAILED -> "This phone could not start the recorder."
-            RecError.ENCODER_FAILED -> "The video encoder stopped with an error."
-            RecError.STORAGE_FAILED -> "The video could not be written to storage."
-            RecError.EMPTY_FILE -> "The file had no video, so it was removed."
+            RecError.ENCODER_FAILED -> if (voice) "The audio encoder stopped with an error." else "The video encoder stopped with an error."
+            RecError.STORAGE_FAILED -> if (voice) "The recording could not be written to storage." else "The video could not be written to storage."
+            RecError.EMPTY_FILE -> if (voice) "The file had no sound, so it was removed." else "The file had no video, so it was removed."
             null -> ""
         }
         RecPhase.IDLE -> ""
