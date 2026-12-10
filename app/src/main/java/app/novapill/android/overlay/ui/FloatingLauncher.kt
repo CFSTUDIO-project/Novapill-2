@@ -44,6 +44,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.novapill.android.NovaGraph
+import app.novapill.android.core.FloatingCompat
 import app.novapill.android.core.WindowSlot
 import app.novapill.android.overlay.FloatingHandle
 import app.novapill.android.shell.ShizukuSetup
@@ -64,6 +65,9 @@ import kotlinx.coroutines.withContext
 private const val WINDOWS_POLL_MS = 2_500L
 private const val STATUS_SHOWN_MS = 7_000L
 
+/** The app that was tapped, held back until the memory notice has been read. */
+private class PendingNotice(val entry: AppEntry, val lines: List<String>)
+
 /**
  * The Apps window: pick an app and it opens in its own floating window, while this window stays where it is. The
  * second tab lists the floating windows that are open and puts them in place. Whatever Android did with the request
@@ -81,6 +85,7 @@ internal fun FloatingLauncherWindow(handle: FloatingHandle) {
     var opening by remember { mutableStateOf<String?>(null) }
     var report by remember { mutableStateOf<FreeformReport?>(null) }
     var expanded by remember { mutableIntStateOf(-1) }
+    var notice by remember { mutableStateOf<PendingNotice?>(null) }
 
     val apps by produceState(emptyList<AppEntry>()) {
         value = withContext(Dispatchers.Default) { NovaGraph.appInfo.listLaunchable() }
@@ -105,7 +110,7 @@ internal fun FloatingLauncherWindow(handle: FloatingHandle) {
     }
     val others = remember(apps, pinned) { apps.filter { app -> pinned.none { it.packageName == app.packageName } && app.packageName != handle.context.packageName } }
 
-    fun openApp(entry: AppEntry) {
+    fun startOpen(entry: AppEntry) {
         if (opening != null) return
         opening = entry.label
         scope.launch {
@@ -113,6 +118,19 @@ internal fun FloatingLauncherWindow(handle: FloatingHandle) {
             report = engine.open(entry.packageName, bounds)
             opening = null
             tick += 1
+        }
+    }
+
+    // The first floating app of all: say what it costs in memory and which Android versions carry it, once.
+    fun openApp(entry: AppEntry) {
+        if (opening != null || notice != null) return
+        if (settings.floatingRamNoticeSeen) {
+            startOpen(entry)
+            return
+        }
+        scope.launch {
+            val facts = withContext(Dispatchers.Default) { NovaGraph.floatingCheck.facts() }
+            notice = PendingNotice(entry, FloatingCompat.notice(facts))
         }
     }
 
@@ -173,6 +191,16 @@ internal fun FloatingLauncherWindow(handle: FloatingHandle) {
                     },
                 )
             }
+            FloatingRamNotice(
+                lines = notice?.lines,
+                onContinue = {
+                    val pending = notice
+                    notice = null
+                    NovaGraph.settings.update { it.copy(floatingRamNoticeSeen = true) }
+                    if (pending != null) startOpen(pending.entry)
+                },
+                onCancel = { notice = null },
+            )
         }
         StatusLine(
             opening = opening,

@@ -64,6 +64,8 @@
         </intent>
         <!-- Optional Shizuku status check. -->
         <package android:name="moe.shizuku.privileged.api" />
+        <!-- The floating check only reports whether Xiaomi's own floating-window service is on the phone. -->
+        <package android:name="com.miui.freeform" />
     </queries>
 
     <!-- usesCleartextTraffic: the floating browser has to open plain http sites too. Every request the app makes
@@ -118,6 +120,18 @@
             android:exported="false"
             android:taskAffinity=""
             android:theme="@style/Theme.NovaPill.Translucent" />
+
+        <!--
+            Small test window for the floating check. It is opened the way a floating app is opened and reports whether
+            Android made it a window of its own. It closes itself when the check is done.
+        -->
+        <activity
+            android:name=".system.FreeformProbeActivity"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboard|keyboardHidden|uiMode|density|fontScale"
+            android:excludeFromRecents="true"
+            android:exported="false"
+            android:resizeableActivity="true"
+            android:taskAffinity="app.novapill.android.probe" />
 
         <!-- Small reply box for a message notification that offers a text reply (RemoteInput). -->
         <activity

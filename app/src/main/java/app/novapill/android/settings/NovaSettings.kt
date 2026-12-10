@@ -211,6 +211,8 @@ data class NovaSettings(
     val flashStrengthPercent: Int = 100,
     val floatingTools: Boolean = true,
     val floatingExternal: Boolean = false,
+    /** The memory note for apps in floating windows has been read once; the Apps window stops asking. */
+    val floatingRamNoticeSeen: Boolean = false,
     val floatingWidthPct: Int = 70,
     val floatingHeightPct: Int = 60,
     val whatsNewSeen: Int = 0,
@@ -269,7 +271,7 @@ data class NovaSettings(
         const val MAX_TRACK_OFFSETS = 200
         const val MAX_SHORTCUTS = 4
         const val MAX_GAMES = 12
-        const val CURRENT_WHATS_NEW = 5
+        const val CURRENT_WHATS_NEW = 6
         val REC_FPS_CHOICES = listOf(30, 60)
         val REC_COUNTDOWN_CHOICES = listOf(0, 3, 5)
         val CAM_TIMER_CHOICES = listOf(0, 3, 10)
@@ -386,6 +388,7 @@ object NovaSettingsCodec {
         m["flashStrengthPercent"] = s.flashStrengthPercent
         m["floatingTools"] = s.floatingTools
         m["floatingExternal"] = s.floatingExternal
+        m["floatingRamNoticeSeen"] = s.floatingRamNoticeSeen
         m["floatingWidthPct"] = s.floatingWidthPct
         m["floatingHeightPct"] = s.floatingHeightPct
         m["whatsNewSeen"] = s.whatsNewSeen
@@ -583,6 +586,7 @@ object NovaSettingsCodec {
             flashStrengthPercent = int("flashStrengthPercent", d.flashStrengthPercent, 10, 100),
             floatingTools = bool("floatingTools", d.floatingTools),
             floatingExternal = bool("floatingExternal", d.floatingExternal),
+            floatingRamNoticeSeen = bool("floatingRamNoticeSeen", d.floatingRamNoticeSeen),
             floatingWidthPct = int("floatingWidthPct", d.floatingWidthPct, 40, 95),
             floatingHeightPct = int("floatingHeightPct", d.floatingHeightPct, 30, 90),
             whatsNewSeen = int("whatsNewSeen", d.whatsNewSeen, 0, 1000),

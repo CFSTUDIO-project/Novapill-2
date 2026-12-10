@@ -1,5 +1,17 @@
 # Changelog
 
+## 3.0.3 (2026-12-10)
+
+Version code 6. A test build: it compiles and its logic is unit-tested on GitHub Actions, but the floating check has not been run on a phone yet.
+
+### Added
+- Floating check (Settings, Floating windows, This phone). It reads what the phone says about floating windows: the Android version, the phone and its system (HyperOS or MIUI), memory in all and free, whether Shizuku is ready, whether the system declares freeform support and whether the two developer switches are on. A table says which Android versions carry floating windows (8 to 9 unlikely, 10 experimental, 11 to 12L often, 13 and newer well).
+- A live test. It opens a small window of NOVA PILL the way a floating app is opened (through Shizuku, in freeform mode), lets the window say whether Android made it a window of its own, tells Android to move and resize it and watches whether it followed. The verdict is one of: works, floats but cannot be moved, opened full screen, could not start. The report can be copied.
+- A memory note. Settings says under the switch for floating apps that each one uses about 300 MB, and the Apps window says it once, with this phone's memory and Android version, before the first floating app opens.
+
+### Changed
+- The package of Xiaomi's own floating windows is looked up (and only reported), so the check can say whether the phone has them.
+
 ## 3.0.2 (2026-12-10)
 
 Version code 5. A test build: it compiles and its logic is unit-tested on GitHub Actions, but the bubbles have not been run on a phone yet.

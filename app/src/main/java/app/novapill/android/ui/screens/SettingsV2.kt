@@ -1,6 +1,7 @@
 package app.novapill.android.ui.screens
 
 import androidx.compose.runtime.Composable
+import app.novapill.android.core.FloatingCompat
 import app.novapill.android.settings.IdleInfo
 import app.novapill.android.settings.NovaSettings
 import app.novapill.android.settings.RecQuality
@@ -12,6 +13,7 @@ import app.novapill.android.ui.components.ScreenScaffold
 import app.novapill.android.ui.components.SectionLabel
 import app.novapill.android.ui.components.SegmentedRow
 import app.novapill.android.ui.components.SwitchRow
+import app.novapill.android.ui.theme.NovaColors
 
 // -------------------------------------------------------------------------------------------------
 // Quick panel: what the resting pill shows, the flashlight, and which tiles exist
@@ -208,6 +210,11 @@ internal fun FloatingPage(nav: SettingsNav) {
             "With Shizuku running and allowed, the app starts in a real freeform window and NOVA PILL checks what Android did. Without it, the app is only asked the public way and most phones open it full screen.",
         )
         Note("Windows of other apps belong to Android, which decides how they look. From the Apps window you can move them to the left half, right half or large, bring them forward or stop the app.")
+        Note(
+            "Each floating app keeps running beside the one below it and uses its own memory, roughly ${FloatingCompat.PER_WINDOW_MB} MB. " +
+                "\"This phone\", at the bottom of this page, tells whether this phone floats apps, how many windows fit and which Android versions carry them.",
+            NovaColors.Yellow,
+        )
 
         SectionLabel("Size")
         IntSliderRow(
@@ -228,5 +235,7 @@ internal fun FloatingPage(nav: SettingsNav) {
             onChange = { v -> save { it.copy(floatingHeightPct = v) } },
             unit = " % of the screen",
         )
+
+        FloatingCheckSection(nav.resumeTick)
     }
 }

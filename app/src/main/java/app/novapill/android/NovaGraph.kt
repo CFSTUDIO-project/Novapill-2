@@ -12,6 +12,7 @@ import app.novapill.android.overlay.EdgeHud
 import app.novapill.android.overlay.FloatingManager
 import app.novapill.android.record.RecorderHub
 import app.novapill.android.shell.ShizukuShell
+import app.novapill.android.system.FloatingCheck
 import app.novapill.android.system.FreeformEngine
 import app.novapill.android.system.GameBoostEngine
 import app.novapill.android.system.GameMonitor
@@ -113,6 +114,9 @@ object NovaGraph {
 
     /** Opens other apps in real floating windows (Shizuku) or asks Android the one public way. */
     val freeform: FreeformEngine by lazy { FreeformEngine(app, shizuku, appInfo, diagnostics) }
+
+    /** Reads what this phone says about floating windows and, when asked, tests them live with a small window. */
+    val floatingCheck: FloatingCheck by lazy { FloatingCheck(app, shizuku, diagnostics) }
 
     /** The Game Boost meters (CPU, GPU, frame rate, temperature, memory). Runs only while something shows them. */
     val gameMonitor: GameMonitor by lazy { GameMonitor(app, shizuku, appScope, diagnostics) }
