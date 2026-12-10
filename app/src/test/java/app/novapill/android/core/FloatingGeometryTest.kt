@@ -144,4 +144,75 @@ class FloatingGeometryTest {
         assertEquals(bubble.right, full.right)
         assertEquals(bubble.y, full.y)
     }
+
+    // ---- resizing that keeps the shape of the window ----
+
+    private fun ratio(b: WindowBox): Float = b.w.toFloat() / b.h
+
+    @Test
+    fun shapeKeepingResizeKeepsTheRatio() {
+        val b = WindowBox(50, 100, 300, 500)
+        // The width asks for 1.5 times, the height for none: the window grows by the average, 1.25 times.
+        val r = FloatingGeometry.resizeKeepingShape(b, 150, 0, minW = 200, minH = 200, screenW = sw, screenH = sh)
+        assertEquals(375, r.w)
+        assertEquals(625, r.h)
+        assertEquals(ratio(b), ratio(r), 0.01f)
+        assertEquals(50, r.x)
+        assertEquals(100, r.y)
+    }
+
+    @Test
+    fun shapeKeepingResizeFollowsADiagonalDrag() {
+        val b = WindowBox(40, 40, 400, 600)
+        val r = FloatingGeometry.resizeKeepingShape(b, 100, 150, minW = 200, minH = 200, screenW = sw, screenH = sh)
+        assertEquals(500, r.w)
+        assertEquals(750, r.h)
+    }
+
+    @Test
+    fun shapeKeepingResizeStopsAtTheScreenEdgeWithoutChangingShape() {
+        val b = WindowBox(100, 300, 400, 600)
+        val r = FloatingGeometry.resizeKeepingShape(b, 10_000, 10_000, minW = 200, minH = 200, screenW = sw, screenH = sh)
+        assertTrue(r.right <= sw - m)
+        assertTrue(r.bottom <= sh - m)
+        assertEquals(ratio(b), ratio(r), 0.01f)
+        // It really went as far as the nearest edge allows: the right edge, which is closer in proportion.
+        assertEquals(sw - m, r.right)
+    }
+
+    @Test
+    fun shapeKeepingResizeStopsAtTheMinimumOfBothSides() {
+        val b = WindowBox(60, 60, 400, 800)
+        val r = FloatingGeometry.resizeKeepingShape(b, -10_000, -10_000, minW = 300, minH = 500, screenW = sw, screenH = sh)
+        assertTrue(r.w >= 300)
+        assertTrue(r.h >= 500)
+        assertEquals(ratio(b), ratio(r), 0.01f)
+        // The width is the side that reaches its minimum first (it must stay at 3/4 of its size, the height only at 5/8).
+        assertEquals(300, r.w)
+        assertEquals(600, r.h)
+    }
+
+    @Test
+    fun shapeKeepingResizeDoesNotBreakWhenTheMinimumDoesNotFit() {
+        val b = WindowBox(8, 8, 150, 150)
+        val r = FloatingGeometry.resizeKeepingShape(b, 50, 50, minW = 400, minH = 400, screenW = 200, screenH = 200)
+        assertTrue(FloatingGeometry.fitsInside(r, 200, 200))
+        assertTrue(r.w >= 1 && r.h >= 1)
+    }
+
+    @Test
+    fun fitShrinksAWindowEvenlyWhenTheScreenGetsSmaller() {
+        // A tall window, and the phone turns: the new screen is only 700 px high.
+        val b = WindowBox(100, 100, 600, 1000)
+        val r = FloatingGeometry.fit(b, minW = 200, minH = 200, screenW = 2400, screenH = 700)
+        assertTrue(FloatingGeometry.fitsInside(r, 2400, 700))
+        assertEquals(ratio(b), ratio(r), 0.01f)
+        assertTrue(r.h < b.h)
+    }
+
+    @Test
+    fun fitLeavesAWindowThatAlreadyFitsAlone() {
+        val b = WindowBox(100, 200, 500, 700)
+        assertEquals(b, FloatingGeometry.fit(b, minW = 200, minH = 200, screenW = sw, screenH = sh))
+    }
 }

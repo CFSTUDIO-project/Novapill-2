@@ -202,12 +202,20 @@ internal fun FloatingPage(nav: SettingsNav) {
             "Calculator, notes, browser and the Apps window float above other apps. Drag, resize and close them. They use the same \"Display over other apps\" permission as the pill.",
         )
 
+        Note("If the windows vanish when you open another app, the phone has probably stopped NOVA PILL in the background. On Xiaomi phones (HyperOS, MIUI) set the battery saver of NOVA PILL to \"No restrictions\" and turn on Autostart for it.")
+
         SectionLabel("Other apps")
         SwitchRow(
             "Open shortcut apps in a floating window",
             s.floatingExternal,
             { v -> save { it.copy(floatingExternal = v) } },
             "With Shizuku running and allowed, the app starts in a real freeform window and NOVA PILL checks what Android did. Without it, the app is only asked the public way and most phones open it full screen.",
+        )
+        SwitchRow(
+            "Bubbles for floating apps",
+            s.floatingDock,
+            { v -> save { it.copy(floatingDock = v) } },
+            "A round bubble at the screen edge for each app that is open in a floating window, with the app's icon and a red count of its notifications. Tap to bring the window forward, press and hold to close the app, drag to move the bubbles. The count needs notification access.",
         )
         Note("Windows of other apps belong to Android, which decides how they look. From the Apps window you can move them to the left half, right half or large, bring them forward or stop the app.")
         Note(

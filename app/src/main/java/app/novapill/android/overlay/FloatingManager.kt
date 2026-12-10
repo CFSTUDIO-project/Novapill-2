@@ -104,22 +104,22 @@ class FloatingManager(private val app: Context, private val diagnostics: Diagnos
 
     private fun specFor(kind: FloatingKind, s: NovaSettings): FloatingSpec = when (kind) {
         FloatingKind.CALCULATOR ->
-            FloatingSpec(kind, "Calculator", false, 232, 330, s.floatingWidthPct, s.floatingHeightPct, icon = NovaIcon.CALCULATOR)
+            FloatingSpec(kind, "Calculator", false, 252, 360, s.floatingWidthPct, s.floatingHeightPct, icon = NovaIcon.CALCULATOR)
         FloatingKind.NOTES ->
             FloatingSpec(kind, "Notes", true, 260, 320, 86, 66, dragStripDp = 48, buttonsZoneDp = 150, icon = NovaIcon.NOTE)
         FloatingKind.BROWSER ->
             FloatingSpec(kind, "Browser", true, 280, 380, 94, 76, dragStripDp = 44, buttonsZoneDp = 56, icon = NovaIcon.GLOBE)
         FloatingKind.LAUNCHER ->
-            FloatingSpec(kind, "Apps", false, 260, 340, 80, 64, dragStripDp = 44, buttonsZoneDp = 56, icon = NovaIcon.APPS)
+            FloatingSpec(kind, "Apps", false, 280, 360, 86, 68, dragStripDp = 44, buttonsZoneDp = 56, icon = NovaIcon.APPS)
         FloatingKind.GAME_HUD ->
             FloatingSpec(
                 kind, "Game HUD", false, 164, 92, 1, 1, dragStripDp = 44, buttonsZoneDp = 40, resizable = false,
                 startAtDp = 12 to 96, icon = NovaIcon.GAMEPAD, minimizable = false,
             )
         FloatingKind.CAMERA ->
-            FloatingSpec(kind, "Camera", false, 260, 400, 84, 62, dragStripDp = 48, buttonsZoneDp = 96, icon = NovaIcon.CAMERA)
+            FloatingSpec(kind, "Camera", false, 280, 420, 88, 66, dragStripDp = 48, buttonsZoneDp = 96, icon = NovaIcon.CAMERA)
         FloatingKind.MIC_TEST ->
-            FloatingSpec(kind, "Microphone test", false, 252, 176, 80, 22, dragStripDp = 48, buttonsZoneDp = 56, icon = NovaIcon.MIC)
+            FloatingSpec(kind, "Microphone test", false, 270, 190, 86, 26, dragStripDp = 48, buttonsZoneDp = 56, icon = NovaIcon.MIC)
     }
 
     private fun contentFor(kind: FloatingKind): @Composable (FloatingHandle) -> Unit = when (kind) {

@@ -20,6 +20,9 @@ internal class BubbleMotion(
     private var lastNanos = 0L
     private var running = false
 
+    /** True while a glide is still under way. */
+    val isMoving: Boolean get() = running
+
     /** Glides from ([fromX], [fromY]) with the speed ([vx], [vy]) to ([toX], [toY]). */
     fun glide(fromX: Float, fromY: Float, vx: Float, vy: Float, toX: Float, toY: Float) {
         // Sideways it is lively and bounces off the edge; up and down it is softer.

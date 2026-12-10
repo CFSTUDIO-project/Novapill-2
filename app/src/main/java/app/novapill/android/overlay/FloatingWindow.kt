@@ -409,7 +409,7 @@ internal class FloatingWindow(
         if (foldSettled) {
             val (sw, sh) = screenPx()
             // The screen may have turned while the window was a bubble: the window must still fit when it opens.
-            val fitted = FloatingGeometry.resize(box.copy(x = FloatingGeometry.MARGIN_PX, y = FloatingGeometry.MARGIN_PX), 0, 0, minW, minH, sw, sh)
+            val fitted = FloatingGeometry.fit(box.copy(x = FloatingGeometry.MARGIN_PX, y = FloatingGeometry.MARGIN_PX), minW, minH, sw, sh)
             val (full, anchor) = FloatingGeometry.expandFromBubble(bubbleBox, fitted.w, fitted.h, sw, sh)
             box = full
             shell.anchorX = anchor.x
@@ -719,7 +719,7 @@ internal class FloatingWindow(
         }
         // A folded window is see-through; it is fitted to the screen when it opens again.
         if (foldSettled) return
-        box = FloatingGeometry.resize(box, 0, 0, minW, minH, sw, sh)
+        box = FloatingGeometry.fit(box, minW, minH, sw, sh)
         applyBox(shownBox())
     }
 
@@ -741,7 +741,7 @@ internal class FloatingWindow(
 
     private fun resizeFrom(start: WindowBox, dx: Int, dy: Int) {
         val (sw, sh) = screenPx()
-        box = FloatingGeometry.resize(start, dx, dy, minW, minH, sw, sh)
+        box = FloatingGeometry.resizeKeepingShape(start, dx, dy, minW, minH, sw, sh)
         applyBox(shownBox())
     }
 

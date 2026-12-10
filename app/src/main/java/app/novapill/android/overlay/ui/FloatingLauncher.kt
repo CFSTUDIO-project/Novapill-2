@@ -116,6 +116,7 @@ internal fun FloatingLauncherWindow(handle: FloatingHandle) {
         scope.launch {
             val bounds = engine.nextBounds(settings.floatingWidthPct, settings.floatingHeightPct)
             report = engine.open(entry.packageName, bounds)
+            NovaGraph.appDock.refreshSoon()
             opening = null
             tick += 1
         }
@@ -186,6 +187,7 @@ internal fun FloatingLauncherWindow(handle: FloatingHandle) {
                             expanded = -1
                             if (!engine.close(w)) report = FreeformReport(FreeformResult.FAILED, "Android would not stop this app")
                             delay(400)
+                            NovaGraph.appDock.refreshSoon()
                             tick += 1
                         }
                     },

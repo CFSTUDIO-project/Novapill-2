@@ -1,5 +1,17 @@
 # Changelog
 
+## 3.0.4 (2026-12-10)
+
+Version code 7. A test build: it compiles and its logic is unit-tested on GitHub Actions, but the bubbles have not been tried on a phone yet.
+
+### Added
+- Bubbles for floating apps. Each app that is open in a floating window (started from the Apps window or a shortcut, with Shizuku) gets a round bubble at the screen edge, with the icon of the app. When the app has notifications waiting the bubble carries a red count (1 to 9, then 9+) that appears with a spring, bounces when a new one comes in and goes when the notifications go. The count is rebuilt from the list of active notifications each time one is posted or removed, so it always agrees with the shade; ongoing notifications, group summaries and NOVA PILL's own are not counted. A tap brings the window forward, a long press opens a tray (bring forward, close the app), a drag moves the whole column, which settles on the nearest side edge with a small bounce. It can be turned off in Settings, Floating windows.
+- When the island service stops, the log says that the floating windows were closed because of it.
+
+### Changed
+- Resizing a floating window from its corner keeps its shape: the drag becomes one scale, so a window never turns flat or tall, and it stops at the screen edge or its minimum. A window that no longer fits after the phone turns is scaled down evenly instead of being squeezed on one side.
+- The calculator, Apps window, camera and microphone test open larger.
+
 ## 3.0.3 (2026-12-10)
 
 Version code 6. A test build: it compiles and its logic is unit-tested on GitHub Actions, but the floating check has not been run on a phone yet.

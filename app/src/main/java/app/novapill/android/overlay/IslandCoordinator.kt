@@ -144,6 +144,7 @@ class IslandCoordinator(
         g.gameSession.onNotice = { showNotice(it) }
         g.gameSession.start()
         g.systemEvents.start()
+        g.appDock.start(scope)
         val ok = window.attach(outsideTouch = { outsideTouch() }) {
             IslandHost(this@IslandCoordinator)
         }
@@ -196,6 +197,9 @@ class IslandCoordinator(
         g.gameSession.stop()
         g.systemEvents.stop()
         g.shizuku.stop()
+        g.appDock.stop()
+        // The floating windows leave with the island. When they vanish with no one closing them, this line says why.
+        g.diagnostics.note("island", "stopped, so the floating windows were closed")
         g.floating.closeAll()
         window.detach()
         scope.cancel()
@@ -912,6 +916,7 @@ class IslandCoordinator(
         scope.launch {
             val bounds = g.freeform.nextBounds(s.floatingWidthPct, s.floatingHeightPct)
             val report = g.freeform.open(packageName, bounds)
+            g.appDock.refreshSoon()
             openingApp = false
             if (report.result == FreeformResult.FAILED) {
                 showNotice(report.message)

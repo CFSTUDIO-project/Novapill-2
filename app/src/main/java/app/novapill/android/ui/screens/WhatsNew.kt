@@ -41,6 +41,7 @@ internal val WHATS_NEW_V3: List<String> = listOf(
     "Rekam perangkat and Rekam suara (Settings, Screen recorder): two kinds of recording, each on or off. Rekam perangkat records the screen. Rekam suara records the microphone into an audio file, or gives the video your voice when both are on.",
     "Bubbles have weight now. A bubble springs in with a small wobble, leans and squashes as you drag it, flies on when you flick it and settles against the nearest screen edge with a bounce. Drag it onto the round target at the bottom to close its window.",
     "Floating check (Settings, Floating windows, This phone): shows what your phone says about floating windows (Android version, memory, Shizuku, developer switches), a table of which Android versions carry them, and a test that opens a small window and tells whether it floats and moves. The Apps window now says once what a floating app costs in memory.",
+    "Bubbles for floating apps: every app that is open in a floating window gets a round bubble at the screen edge with its icon and a red count of its notifications, which goes when the notifications do. Tap to bring the window forward, press and hold to close the app, drag to move the bubbles. Windows keep their shape when you resize them, and the tool windows open larger.",
 )
 
 @Composable

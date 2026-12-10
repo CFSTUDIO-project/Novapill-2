@@ -2,6 +2,7 @@ package app.novapill.android.core
 
 import kotlin.math.max
 import kotlin.math.min
+import kotlin.math.roundToInt
 
 /** A window rectangle in screen pixels. */
 data class WindowBox(val x: Int, val y: Int, val w: Int, val h: Int) {
@@ -35,6 +36,33 @@ object FloatingGeometry {
         val w = (b.w + dw).coerceIn(min(minW, maxW), maxW)
         val h = (b.h + dh).coerceIn(min(minH, maxH), maxH)
         return clampPosition(b.copy(w = w, h = h), screenW, screenH)
+    }
+
+    /**
+     * Resizes from the bottom-right corner and keeps the shape of the window. The drag is turned into one scale
+     * factor (what the width and what the height ask for, averaged), so the window never turns flat or tall. The
+     * scale stops where the window would pass the screen edge or fall below its minimum, whichever is met first.
+     */
+    fun resizeKeepingShape(b: WindowBox, dw: Int, dh: Int, minW: Int, minH: Int, screenW: Int, screenH: Int): WindowBox {
+        if (b.w <= 0 || b.h <= 0) return resize(b, dw, dh, minW, minH, screenW, screenH)
+        val maxW = max(1, screenW - MARGIN_PX - b.x)
+        val maxH = max(1, screenH - MARGIN_PX - b.y)
+        val wanted = ((b.w + dw).toFloat() / b.w + (b.h + dh).toFloat() / b.h) / 2f
+        val high = min(maxW.toFloat() / b.w, maxH.toFloat() / b.h)
+        val low = min(max(minW.toFloat() / b.w, minH.toFloat() / b.h), high)
+        val scale = wanted.coerceIn(low, high)
+        val w = (b.w * scale).roundToInt().coerceIn(1, maxW)
+        val h = (b.h * scale).roundToInt().coerceIn(1, maxH)
+        return clampPosition(b.copy(w = w, h = h), screenW, screenH)
+    }
+
+    /**
+     * Fits a window to a screen of another size (it turned, or a foldable opened) without changing its shape: it is
+     * scaled down evenly when it no longer fits and moved back inside.
+     */
+    fun fit(b: WindowBox, minW: Int, minH: Int, screenW: Int, screenH: Int): WindowBox {
+        val inside = clampPosition(b, screenW, screenH)
+        return resizeKeepingShape(inside, 0, 0, minW, minH, screenW, screenH)
     }
 
     fun clampPosition(b: WindowBox, screenW: Int, screenH: Int): WindowBox {

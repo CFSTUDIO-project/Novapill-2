@@ -7,7 +7,9 @@ import app.novapill.android.data.NotesDb
 import app.novapill.android.data.SettingsRepository
 import app.novapill.android.lyrics.LyricsRepository
 import app.novapill.android.media.MediaMonitor
+import app.novapill.android.notif.AppBadgeTracker
 import app.novapill.android.notif.NotificationHub
+import app.novapill.android.overlay.AppDock
 import app.novapill.android.overlay.EdgeHud
 import app.novapill.android.overlay.FloatingManager
 import app.novapill.android.record.RecorderHub
@@ -114,6 +116,12 @@ object NovaGraph {
 
     /** Opens other apps in real floating windows (Shizuku) or asks Android the one public way. */
     val freeform: FreeformEngine by lazy { FreeformEngine(app, shizuku, appInfo, diagnostics) }
+
+    /** The bubbles at the screen edge for apps that are open in floating windows. */
+    internal val appDock: AppDock by lazy { AppDock(app, freeform, settings, badges, system, diagnostics) }
+
+    /** The red counts for the bubbles: how many notifications each app has waiting. */
+    val badges: AppBadgeTracker by lazy { AppBadgeTracker(app.packageName) }
 
     /** Reads what this phone says about floating windows and, when asked, tests them live with a small window. */
     val floatingCheck: FloatingCheck by lazy { FloatingCheck(app, shizuku, diagnostics) }
