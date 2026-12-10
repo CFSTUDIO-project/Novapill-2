@@ -1,5 +1,18 @@
 # Changelog
 
+## 3.0.2 (2026-12-10)
+
+Version code 5. A test build: it compiles and its logic is unit-tested on GitHub Actions, but the bubbles have not been run on a phone yet.
+
+### Added
+- Bubbles have weight. The face springs in when a window folds, swells past its size and wobbles back. While you drag a bubble its face stretches the way it moves and leans into it, and it wobbles when you let go. A flick carries the bubble on, and it settles against the nearest side edge with a small bounce. A bubble you touch while it is still gliding stops under your finger.
+- A round target appears at the bottom of the screen while a bubble is dragged. It pulls the bubble in when it gets close, lights up and gives a tick when it has it, and dropping the bubble there closes the window.
+- The physics is plain Kotlin (`SpringSim`, `BubblePhysics`) with unit tests: springs come to rest on their target, a loose one overshoots and a critically damped one does not, a docked bubble always lies inside the screen, and the pull of the target is continuous.
+
+### Changed
+- A window folds and opens with springs instead of fixed-time curves, and the content of a window that opens from its bubble settles with a small spring. The window waits two frames to take its new size before it unfolds, so nothing is seen at the old size.
+- After a fold the bubble drifts to the nearer side edge, and again after the screen turns.
+
 ## 3.0.1 (2026-12-08)
 
 Version code 4. A test build: it compiles and its logic is unit-tested on GitHub Actions, but the camera, the microphone and the bubbles have not been run on a phone yet.

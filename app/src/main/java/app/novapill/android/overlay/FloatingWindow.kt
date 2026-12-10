@@ -9,7 +9,9 @@ import android.os.Looper
 import android.util.DisplayMetrics
 import android.view.Display
 import android.view.Gravity
+import android.view.HapticFeedbackConstants
 import android.view.MotionEvent
+import android.view.VelocityTracker
 import android.view.View
 import android.view.ViewConfiguration
 import android.view.ViewGroup
@@ -27,6 +29,7 @@ import androidx.compose.ui.platform.ComposeView
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.setViewTreeLifecycleOwner
 import androidx.savedstate.setViewTreeSavedStateRegistryOwner
+import app.novapill.android.core.BubblePhysics
 import app.novapill.android.core.FloatingGeometry
 import app.novapill.android.core.WindowBox
 import app.novapill.android.overlay.ui.BubbleHost
@@ -124,6 +127,16 @@ internal class ShellState {
     var touchTick by mutableIntStateOf(0)
     var badge by mutableStateOf(BubbleBadge.NONE)
 
+    /** How fast the bubble moves, in px/s. Its face squashes and leans with it, and wobbles when it stops. */
+    var velX by mutableFloatStateOf(0f)
+    var velY by mutableFloatStateOf(0f)
+
+    /** The close target has caught the bubble: it swells and glows. */
+    var armed by mutableStateOf(false)
+
+    /** The bubble was dropped on the close target and shrinks into it. */
+    var dismissing by mutableStateOf(false)
+
     /** Where the bubble sits inside the window, in pixels (it collapses to the top-right corner). */
     var anchorX by mutableIntStateOf(0)
     var anchorY by mutableIntStateOf(0)
@@ -159,8 +172,38 @@ internal class FloatingWindow(
 
     private val handler = Handler(Looper.getMainLooper())
 
+    /**
+     * The transparent edge around the round face. A bubble may lean this far over the edge of the screen, which is
+     * how far it bounces when it lands against it.
+     */
+    private val padPx = (BUBBLE_WINDOW_DP - BUBBLE_FACE_DP) / 2f * density
+
+    /** Moves the bubble's window with springs after a fling. It writes the speed to the shell, which wobbles the face. */
+    private val motion = BubbleMotion(::placeBubble) { vx, vy ->
+        shell.velX = vx
+        shell.velY = vy
+    }
+
     private var box = WindowBox(0, 0, 1, 1)
     private var bubbleBox = WindowBox(0, 0, bubblePx, bubblePx)
+
+    /** The screen while a bubble is moving, so the frames of a glide do not ask the system for it again and again. */
+    private var motionW = 0
+    private var motionH = 0
+
+    /** The close target: a window of its own, added before the bubble's so the bubble is drawn over it. */
+    private var target: DismissTargetView? = null
+    private var targetParams: WindowManager.LayoutParams? = null
+    private var targetX = 0f
+    private var targetY = 0f
+    private var targetHide: Runnable? = null
+    private var dismissRun: Runnable? = null
+
+    /** The bubble was dropped on the target and the window is about to go. */
+    private var dismissing = false
+
+    /** A window closed from its bubble normally remembers the place of the bubble; one dropped on the target does not. */
+    private var keepBoxOnClose = false
 
     /** The fold has finished: the window is see-through and only the bubble is on screen. */
     private var foldSettled = false
@@ -303,9 +346,11 @@ internal class FloatingWindow(
         val frame = root ?: return
         closeFallback?.let { handler.removeCallbacks(it) }
         closeFallback = null
+        dismissRun?.let { handler.removeCallbacks(it) }
+        dismissRun = null
         root = null
         params = null
-        if (shell.minimized) {
+        if (shell.minimized && !keepBoxOnClose) {
             // Remember the window, not the bubble: it opens around the place where the bubble was.
             val (sw, sh) = screenPx()
             box = FloatingGeometry.expandFromBubble(bubbleBox, box.w, box.h, sw, sh).first
@@ -331,6 +376,7 @@ internal class FloatingWindow(
     override fun minimize() {
         val frame = root ?: return
         if (!spec.minimizable || shell.minimized || shell.closing) return
+        refreshScreen()
         // The keyboard and the focus stay behind with the window that is going away.
         frame.clearFocus()
         ctx.getSystemService(InputMethodManager::class.java)?.hideSoftInputFromWindow(frame.windowToken, 0)
@@ -355,7 +401,11 @@ internal class FloatingWindow(
 
     override fun restore() {
         val frame = root ?: return
-        if (!shell.minimized || shell.closing) return
+        if (!shell.minimized || shell.closing || dismissing) return
+        // A bubble that is still gliding stops where it is, and the window opens around it.
+        motion.cancel()
+        shell.velX = 0f
+        shell.velY = 0f
         if (foldSettled) {
             val (sw, sh) = screenPx()
             // The screen may have turned while the window was a bubble: the window must still fit when it opens.
@@ -380,6 +430,8 @@ internal class FloatingWindow(
             if (!shell.minimized) return
             foldSettled = true
             applyBox(shownBox())
+            // The bubble drifts to the nearer side edge. Posted, so it does not start inside the frame that finished the fold.
+            handler.post { dockBubble() }
         } else {
             if (shell.minimized) return
             // Posted: the bubble is another window, and this runs inside the frame of the first.
@@ -389,6 +441,8 @@ internal class FloatingWindow(
 
     private fun showBubbleWindow(at: WindowBox): Boolean {
         if (bubbleRoot != null) return true
+        // Added first, so it lies under the bubble. It is invisible until a bubble is dragged.
+        addTargetWindow()
         val bubbleOwnerNew = OverlayOwner()
         val frame = FrameLayout(ctx)
         frame.setViewTreeLifecycleOwner(bubbleOwnerNew)
@@ -416,11 +470,14 @@ internal class FloatingWindow(
         } catch (e: RuntimeException) {
             diagnostics.error("floating", e)
             bubbleOwnerNew.destroy()
+            removeTargetWindow()
             false
         }
     }
 
     private fun removeBubbleWindow() {
+        motion.cancel()
+        removeTargetWindow()
         val frame = bubbleRoot ?: return
         bubbleRoot = null
         bubbleParams = null
@@ -453,11 +510,173 @@ internal class FloatingWindow(
         }
     }
 
-    private fun moveBubble(start: WindowBox, dx: Int, dy: Int) {
-        val (sw, sh) = screenPx()
-        bubbleBox = FloatingGeometry.move(start, dx, dy, sw, sh)
-        applyBubble()
+    /**
+     * Draws the bubble at a place that need not be on a whole pixel and may lean a little over the edge of the screen
+     * (that is the bounce). What the window opens around later is kept inside the margins.
+     */
+    private fun placeBubble(x: Float, y: Float) {
+        val frame = bubbleRoot ?: return
+        val lp = bubbleParams ?: return
+        val sw = motionW
+        val sh = motionH
+        val nx = x.coerceIn(-padPx, max(-padPx, sw - bubblePx + padPx)).roundToInt()
+        val ny = y.coerceIn(-padPx, max(-padPx, sh - bubblePx + padPx)).roundToInt()
+        bubbleBox = FloatingGeometry.clampPosition(WindowBox(nx, ny, bubblePx, bubblePx), sw, sh)
+        if (lp.x == nx && lp.y == ny) return
+        lp.x = nx
+        lp.y = ny
+        try {
+            wm.updateViewLayout(frame, lp)
+        } catch (e: IllegalArgumentException) {
+            diagnostics.error("floating", e)
+        }
     }
+
+    private fun refreshScreen() {
+        val (sw, sh) = screenPx()
+        motionW = sw
+        motionH = sh
+    }
+
+    /** The finger moved the bubble. A close target near it pulls it in. */
+    private fun dragBubble(start: WindowBox, dx: Float, dy: Float) {
+        val m = FloatingGeometry.MARGIN_PX.toFloat()
+        val fx = (start.x + dx).coerceIn(m, max(m, motionW - m - bubblePx))
+        val fy = (start.y + dy).coerceIn(m, max(m, motionH - m - bubblePx))
+        val pull = BubblePhysics.pull(
+            fx, fy, bubblePx.toFloat(), targetX, targetY,
+            TARGET_RANGE_DP * density, TARGET_CATCH_DP * density, shell.armed,
+        )
+        if (pull.armed != shell.armed) {
+            shell.armed = pull.armed
+            target?.arm(pull.armed)
+            if (pull.armed) bubbleRoot?.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+        }
+        placeBubble(pull.x, pull.y)
+    }
+
+    private fun beginDrag() {
+        refreshScreen()
+        val t = target ?: return
+        targetHide?.let { handler.removeCallbacks(it) }
+        targetHide = null
+        setTargetAlpha(1f)
+        t.reveal(true)
+    }
+
+    /** The finger let go at the speed ([vx], [vy]) in px/s: the target takes the bubble, or it flies on and docks. */
+    private fun endDrag(vx: Float, vy: Float) {
+        if (shell.armed) {
+            dismissBubble()
+            return
+        }
+        target?.let { t ->
+            t.reveal(false)
+            val hide = Runnable { setTargetAlpha(0f) }
+            targetHide = hide
+            handler.postDelayed(hide, TARGET_HIDE_MS)
+        }
+        dockBubble(vx, vy)
+    }
+
+    /** Lets the bubble glide to the side edge nearest to where it is going, and settle there with a small bounce. */
+    private fun dockBubble(vx: Float = 0f, vy: Float = 0f) {
+        if (bubbleRoot == null || !shell.minimized || shell.closing || dismissing || shell.pressed) return
+        refreshScreen()
+        val m = FloatingGeometry.MARGIN_PX.toFloat()
+        val d = BubblePhysics.dock(bubbleBox.x.toFloat(), bubbleBox.y.toFloat(), vx, vy, bubblePx.toFloat(), motionW.toFloat(), motionH.toFloat(), m)
+        motion.glide(bubbleBox.x.toFloat(), bubbleBox.y.toFloat(), vx, vy, d.x, d.y)
+    }
+
+    /** The bubble was dropped on the target: it shrinks into it, and the window goes. */
+    private fun dismissBubble() {
+        if (dismissing) return
+        dismissing = true
+        keepBoxOnClose = true
+        motion.cancel()
+        shell.dismissing = true
+        target?.capture()
+        val confirm = if (Build.VERSION.SDK_INT >= 30) HapticFeedbackConstants.CONFIRM else HapticFeedbackConstants.LONG_PRESS
+        bubbleRoot?.performHapticFeedback(confirm)
+        val run = Runnable { closeNow() }
+        dismissRun = run
+        handler.postDelayed(run, DISMISS_MS)
+    }
+
+    // ---- close target ----
+
+    private fun addTargetWindow() {
+        if (target != null) return
+        refreshScreen()
+        val view = DismissTargetView(ctx)
+        val size = (TARGET_WINDOW_DP * density).roundToInt()
+        val lp = WindowManager.LayoutParams(size, size, WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY, targetFlags(), PixelFormat.TRANSLUCENT)
+        lp.gravity = Gravity.TOP or Gravity.START
+        targetX = motionW / 2f
+        targetY = motionH - TARGET_FROM_BOTTOM_DP * density
+        lp.x = (targetX - size / 2f).roundToInt()
+        lp.y = (targetY - size / 2f).roundToInt()
+        // Fully see-through until a bubble is dragged, so it can never get in the way of the app below.
+        lp.alpha = 0f
+        lp.title = "NOVA PILL ${spec.title.lowercase()} close target"
+        try {
+            wm.addView(view, lp)
+            target = view
+            targetParams = lp
+        } catch (e: RuntimeException) {
+            // The bubble works without it; it just cannot be dropped to close.
+            diagnostics.error("floating", e)
+        }
+    }
+
+    private fun removeTargetWindow() {
+        targetHide?.let { handler.removeCallbacks(it) }
+        targetHide = null
+        val view = target ?: return
+        target = null
+        targetParams = null
+        try {
+            wm.removeViewImmediate(view)
+        } catch (e: IllegalArgumentException) {
+            diagnostics.error("floating", e)
+        }
+    }
+
+    private fun setTargetAlpha(alpha: Float) {
+        val view = target ?: return
+        val lp = targetParams ?: return
+        if (lp.alpha == alpha) return
+        lp.alpha = alpha
+        try {
+            wm.updateViewLayout(view, lp)
+        } catch (e: IllegalArgumentException) {
+            diagnostics.error("floating", e)
+        }
+    }
+
+    /** Puts the target back under the middle of the bottom edge after the screen turned. */
+    private fun placeTarget() {
+        val view = target ?: return
+        val lp = targetParams ?: return
+        val size = lp.width
+        targetX = motionW / 2f
+        targetY = motionH - TARGET_FROM_BOTTOM_DP * density
+        lp.x = (targetX - size / 2f).roundToInt()
+        lp.y = (targetY - size / 2f).roundToInt()
+        try {
+            wm.updateViewLayout(view, lp)
+        } catch (e: IllegalArgumentException) {
+            diagnostics.error("floating", e)
+        }
+    }
+
+    private fun targetFlags(): Int =
+        WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL or
+            WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE or
+            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
+            WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or
+            WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS or
+            WindowManager.LayoutParams.FLAG_HARDWARE_ACCELERATED
 
     private fun windowFlags(): Int {
         var flags = WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL or
@@ -488,9 +707,15 @@ internal class FloatingWindow(
     /** A rotation or fold changed the screen: pull the window (and the bubble) back inside. */
     fun reclamp() {
         val (sw, sh) = screenPx()
+        motionW = sw
+        motionH = sh
         if (bubbleRoot != null) {
+            motion.cancel()
             bubbleBox = FloatingGeometry.clampPosition(bubbleBox, sw, sh)
             applyBubble()
+            placeTarget()
+            // On the new screen the bubble glides to the side edge nearest to it.
+            if (foldSettled) dockBubble()
         }
         // A folded window is see-through; it is fitted to the screen when it opens again.
         if (foldSettled) return
@@ -595,11 +820,14 @@ internal class FloatingWindow(
     }
 
     /**
-     * The face of the bubble's window. A tap (the finger barely moves) opens the window again, a drag moves
-     * the bubble. It also reports the finger to the shell, which lights the bubble up while it is touched.
+     * The face of the bubble's window. A tap (the finger barely moves) opens the window again. A drag moves the
+     * bubble, shows the close target and, when the finger lets go, flings the bubble on to the side edge. It also
+     * reports the finger to the shell, which lights the bubble up while it is touched.
      */
     private inner class BubbleTouchView(context: Context) : View(context) {
         private val slop = ViewConfiguration.get(context).scaledTouchSlop
+        private val maxFling = ViewConfiguration.get(context).scaledMaximumFlingVelocity.toFloat()
+        private var tracker: VelocityTracker? = null
         private var downX = 0f
         private var downY = 0f
         private var start = bubbleBox
@@ -610,9 +838,35 @@ internal class FloatingWindow(
             isClickable = true
         }
 
+        /**
+         * The bubble's window moves under the finger, so the coordinates inside it say little about the speed. The
+         * tracker is fed the position on the screen instead.
+         */
+        private fun track(event: MotionEvent) {
+            val t = tracker ?: return
+            val copy = MotionEvent.obtain(event)
+            copy.setLocation(event.rawX, event.rawY)
+            t.addMovement(copy)
+            copy.recycle()
+        }
+
+        private fun drop() {
+            tracker?.recycle()
+            tracker = null
+        }
+
         override fun onTouchEvent(event: MotionEvent): Boolean {
+            // A bubble that has been dropped on the target is on its way out and takes no more touches.
+            if (dismissing) return true
             when (event.actionMasked) {
                 MotionEvent.ACTION_DOWN -> {
+                    // Touching a bubble that is still gliding catches it.
+                    motion.cancel()
+                    shell.velX = 0f
+                    shell.velY = 0f
+                    drop()
+                    tracker = VelocityTracker.obtain()
+                    track(event)
                     downX = event.rawX
                     downY = event.rawY
                     start = bubbleBox
@@ -623,26 +877,48 @@ internal class FloatingWindow(
                 }
                 MotionEvent.ACTION_MOVE -> {
                     if (!shell.minimized) return true
+                    track(event)
                     val dx = event.rawX - downX
                     val dy = event.rawY - downY
                     if (!moved && hypot(dx, dy) > slop) {
                         moved = true
                         shell.dragging = true
+                        beginDrag()
                     }
-                    if (moved) moveBubble(start, dx.roundToInt(), dy.roundToInt())
+                    if (moved) {
+                        tracker?.let {
+                            it.computeCurrentVelocity(1000, maxFling)
+                            shell.velX = it.xVelocity
+                            shell.velY = it.yVelocity
+                        }
+                        dragBubble(start, dx, dy)
+                    }
                     return true
                 }
                 MotionEvent.ACTION_UP -> {
                     val tap = !moved && shell.minimized
+                    var vx = 0f
+                    var vy = 0f
+                    if (moved) {
+                        track(event)
+                        tracker?.let {
+                            it.computeCurrentVelocity(1000, maxFling)
+                            vx = it.xVelocity
+                            vy = it.yVelocity
+                        }
+                    }
+                    drop()
                     shell.pressed = false
                     shell.dragging = false
                     shell.touchTick += 1
-                    if (tap) performClick()
+                    if (tap) performClick() else if (moved) endDrag(vx, vy)
                     return true
                 }
                 MotionEvent.ACTION_CANCEL -> {
+                    drop()
                     shell.pressed = false
                     shell.dragging = false
+                    if (moved) endDrag(0f, 0f)
                     return true
                 }
             }
@@ -659,5 +935,19 @@ internal class FloatingWindow(
     private companion object {
         const val GRIP_DP = 36
         const val CLOSE_FALLBACK_MS = 450L
+
+        /** The close target is a window of this size whose middle lies this far above the bottom of the screen. */
+        const val TARGET_WINDOW_DP = 132
+        const val TARGET_FROM_BOTTOM_DP = 104
+
+        /** A dragged bubble starts to be pulled towards the target inside this distance, and is caught inside the second. */
+        const val TARGET_RANGE_DP = 120f
+        const val TARGET_CATCH_DP = 46f
+
+        /** How long the target stays in place after the bubble let go of it, so it can shrink away before it is made see-through. */
+        const val TARGET_HIDE_MS = 420L
+
+        /** From the drop on the target to the window going away. The bubble shrinks into the target meanwhile. */
+        const val DISMISS_MS = 240L
     }
 }

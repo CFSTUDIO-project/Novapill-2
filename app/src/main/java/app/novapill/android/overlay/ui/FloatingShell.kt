@@ -28,7 +28,9 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -50,6 +52,7 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.lerp
+import app.novapill.android.core.BubblePhysics
 import app.novapill.android.overlay.BUBBLE_FACE_DP
 import app.novapill.android.overlay.BUBBLE_WINDOW_DP
 import app.novapill.android.overlay.BubbleBadge
@@ -57,7 +60,10 @@ import app.novapill.android.overlay.ShellState
 import app.novapill.android.ui.components.NovaIcon
 import app.novapill.android.ui.components.NovaIconView
 import app.novapill.android.ui.theme.NovaColors
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.launch
 
 /**
  * Set by the shell around a window's content: the action that folds the window into a bubble, or null when the
@@ -65,10 +71,32 @@ import kotlinx.coroutines.delay
  */
 internal val LocalMinimizeAction = staticCompositionLocalOf<(() -> Unit)?> { null }
 
-private const val FOLD_MS = 300
-private const val UNFOLD_MS = 340
-private const val ENTER_MS = 240
 private const val EXIT_MS = 190
+
+/** The size a window's content starts at when it opens from its bubble. */
+private const val SETTLE_FROM = 0.955f
+
+/** The bubble shrinks into the close target this fast. The window waits a little longer before it goes. */
+private const val DISMISS_SHRINK_MS = 200
+
+/** The face springs in this long after the window starts to fold, once the clip has shrunk far enough to show it. */
+private const val POP_DELAY_MS = 110L
+
+/** Frames the window gets to take its new size and place, while still see-through, before it unfolds from the bubble. */
+private const val LAYOUT_WAIT_FRAMES = 2
+
+/*
+ * Everything that moves is a spring, so it starts and stops the way a thing with weight does. The ones below 1 in
+ * damping ratio overshoot and wobble before they settle: the face of the bubble, the content of a window that
+ * opens, the squash of a bubble that was let go. The window itself is nearly critically damped, because a window
+ * that swings past its frame would be cut off by it.
+ */
+private val FOLD_SPRING = spring<Float>(dampingRatio = 0.9f, stiffness = 300f, visibilityThreshold = 0.002f)
+private val ENTER_SPRING = spring<Float>(dampingRatio = 0.86f, stiffness = 420f, visibilityThreshold = 0.002f)
+private val SETTLE_SPRING = spring<Float>(dampingRatio = 0.42f, stiffness = 260f, visibilityThreshold = 0.001f)
+private val POP_SPRING = spring<Float>(dampingRatio = 0.38f, stiffness = 340f, visibilityThreshold = 0.002f)
+private val POP_AWAY_SPRING = spring<Float>(dampingRatio = 1f, stiffness = 520f, visibilityThreshold = 0.002f)
+private val JELLY_SPRING = spring<Float>(dampingRatio = 0.34f, stiffness = 380f)
 
 /** How long the bubble stays lit after the last touch before it fades back to its quiet look. */
 private const val LIT_HOLD_MS = 1500L
@@ -105,12 +133,22 @@ internal fun FloatingShell(
     val cornerPx = with(density) { WINDOW_CORNER_DP.dp.toPx() }
 
     val fold = remember { Animatable(if (state.minimized) 1f else 0f) }
+    // The content of a window that opens from its bubble starts a little small and springs up, past its size and back.
+    val settle = remember { Animatable(1f) }
     val settled by rememberUpdatedState(onSettled)
     LaunchedEffect(state.minimized) {
         val target = if (state.minimized) 1f else 0f
         if (fold.value != target) {
+            if (!state.minimized) {
+                // The window is being moved and grown while it is see-through. Let that reach the screen first.
+                repeat(LAYOUT_WAIT_FRAMES) { withFrameNanos { } }
+                launch {
+                    settle.snapTo(SETTLE_FROM)
+                    settle.animateTo(1f, SETTLE_SPRING)
+                }
+            }
             // The bubble's window reads the same number, so both pictures move together.
-            fold.animateTo(target, tween(if (state.minimized) FOLD_MS else UNFOLD_MS, easing = FastOutSlowInEasing)) { state.fold = value }
+            fold.animateTo(target, FOLD_SPRING) { state.fold = value }
         }
         state.fold = target
         settled(state.minimized)
@@ -119,7 +157,7 @@ internal fun FloatingShell(
     // A new window grows in; one that comes back from its bubble unfolds instead.
     val enter = remember { Animatable(if (state.minimized) 1f else 0f) }
     LaunchedEffect(Unit) {
-        if (enter.value < 1f) enter.animateTo(1f, tween(ENTER_MS, easing = FastOutSlowInEasing))
+        if (enter.value < 1f) enter.animateTo(1f, ENTER_SPRING)
     }
     val exit = remember { Animatable(0f) }
     val closed by rememberUpdatedState(onClosed)
@@ -133,10 +171,10 @@ internal fun FloatingShell(
     // Opening and closing: a small scale about the window's middle, with a fade.
     Box(
         Modifier.fillMaxSize().graphicsLayer {
-            val scale = (0.93f + 0.07f * enter.value) * (1f - 0.07f * exit.value)
+            val scale = (0.9f + 0.1f * enter.value) * (1f - 0.07f * exit.value)
             scaleX = scale
             scaleY = scale
-            alpha = enter.value * (1f - exit.value)
+            alpha = enter.value.coerceIn(0f, 1f) * (1f - exit.value)
         },
     ) {
         // Folding: clipped to the shrinking shape and faded.
@@ -157,7 +195,7 @@ internal fun FloatingShell(
             // ...and sunk towards the bubble.
             Box(
                 Modifier.fillMaxSize().graphicsLayer {
-                    val s = 1f - 0.14f * smooth(0f, 1f, fold.value)
+                    val s = (1f - 0.14f * smooth(0f, 1f, fold.value)) * settle.value
                     scaleX = s
                     scaleY = s
                     transformOrigin = TransformOrigin(
@@ -222,20 +260,54 @@ private fun BubbleFace(state: ShellState, icon: NovaIcon, progress: () -> Float,
     val level = animateFloatAsState(if (lit) 1f else 0f, tween(if (lit) 140 else 520), label = "bubbleLit")
     val touch = animateFloatAsState(
         targetValue = when {
-            state.dragging -> 1.1f
+            state.armed -> 1.12f
+            state.dragging -> 1.06f
             state.pressed -> 0.92f
             else -> 1f
         },
         animationSpec = spring(dampingRatio = 0.55f, stiffness = 600f),
         label = "bubbleTouch",
     )
+    // Dropped on the close target: the face shrinks into it and is gone.
+    val gone = animateFloatAsState(
+        targetValue = if (state.dismissing) 1f else 0f,
+        animationSpec = tween(DISMISS_SHRINK_MS, easing = FastOutLinearInEasing),
+        label = "bubbleGone",
+    )
+
+    // The face springs in a moment after the window starts to fold, swells past its size and wobbles back.
+    // When the window opens again it shrinks away.
+    val pop = remember { Animatable(0f) }
+    LaunchedEffect(state.minimized) {
+        if (state.minimized) {
+            delay(POP_DELAY_MS)
+            pop.animateTo(1f, POP_SPRING)
+        } else {
+            pop.animateTo(0f, POP_AWAY_SPRING)
+        }
+    }
+
+    // Squash and lean follow the speed of the bubble. The springs carry on when it stops, so the face wobbles.
+    val jellyX = remember { Animatable(1f) }
+    val jellyY = remember { Animatable(1f) }
+    val tilt = remember { Animatable(0f) }
+    LaunchedEffect(state) {
+        snapshotFlow { BubblePhysics.jelly(state.velX, state.velY) }.collectLatest { jelly ->
+            coroutineScope {
+                launch { jellyX.animateTo(jelly.scaleX, JELLY_SPRING) }
+                launch { jellyY.animateTo(jelly.scaleY, JELLY_SPRING) }
+                launch { tilt.animateTo(jelly.tiltDeg, JELLY_SPRING) }
+            }
+        }
+    }
+
     Box(
         modifier.graphicsLayer {
-            val appear = smooth(0.5f, 1f, progress())
-            val s = touch.value * lerp(0.78f, 1f, appear)
-            scaleX = s
-            scaleY = s
-            alpha = smooth(0.45f, 0.95f, progress()) * lerp(IDLE_ALPHA, 1f, level.value)
+            val s = touch.value * lerp(0.5f, 1f, pop.value) * (1f - 0.85f * gone.value)
+            scaleX = s * jellyX.value
+            scaleY = s * jellyY.value
+            rotationZ = tilt.value
+            alpha = smooth(0.45f, 0.95f, progress()) * lerp(IDLE_ALPHA, 1f, level.value) * (1f - gone.value)
         },
         contentAlignment = Alignment.Center,
     ) {

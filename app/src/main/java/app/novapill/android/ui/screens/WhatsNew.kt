@@ -39,6 +39,7 @@ internal val WHATS_NEW_V3: List<String> = listOf(
     "Microphone test (Quick panel, More): a floating window with a live level bar, green when it is quiet and then yellow, orange and red as the sound gets louder, so you can see that the microphone works.",
     "Every floating window can fold into a round bubble that shows the window's icon (the minus button). Drag the bubble anywhere. It fades when you leave it alone, lights up when you touch it, and a tap opens the window again. Windows also grow in when they open and shrink away when they close.",
     "Rekam perangkat and Rekam suara (Settings, Screen recorder): two kinds of recording, each on or off. Rekam perangkat records the screen. Rekam suara records the microphone into an audio file, or gives the video your voice when both are on.",
+    "Bubbles have weight now. A bubble springs in with a small wobble, leans and squashes as you drag it, flies on when you flick it and settles against the nearest screen edge with a bounce. Drag it onto the round target at the bottom to close its window.",
 )
 
 @Composable

@@ -269,7 +269,7 @@ data class NovaSettings(
         const val MAX_TRACK_OFFSETS = 200
         const val MAX_SHORTCUTS = 4
         const val MAX_GAMES = 12
-        const val CURRENT_WHATS_NEW = 4
+        const val CURRENT_WHATS_NEW = 5
         val REC_FPS_CHOICES = listOf(30, 60)
         val REC_COUNTDOWN_CHOICES = listOf(0, 3, 5)
         val CAM_TIMER_CHOICES = listOf(0, 3, 10)

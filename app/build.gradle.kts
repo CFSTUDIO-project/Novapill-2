@@ -14,8 +14,8 @@ android {
         applicationId = "app.novapill.android"
         minSdk = 26
         targetSdk = 36
-        versionCode = 4
-        versionName = "3.0.1"
+        versionCode = 5
+        versionName = "3.0.2"
     }
 
     signingConfigs {
